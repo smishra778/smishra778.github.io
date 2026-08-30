@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#12130f">
+<title>IRONLOG — Workout Tracker</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{
+  --bg:#12130f;
+  --bg-raised:#1b1c17;
+  --bg-card:#20211b;
+  --line:#33342c;
+  --ink:#eeeee6;
+  --ink-dim:#9a9c8e;
+  --ink-faint:#63655a;
+  --ember:#ff5a2b;
+  --ember-dim:#7a3420;
+  --steel:#5fd0c9;
+  --steel-dim:#264c49;
+  --gold:#e8b23d;
+  --danger:#e6533f;
+  --radius:14px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;height:100%;background:var(--bg);}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color:var(--ink);
+  overscroll-behavior:none;
+  user-select:none;
+}
+.mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace; font-variant-numeric:tabular-nums;}
+h1,h2,h3{font-family:inherit; margin:0; letter-spacing:0.02em;}
+.display{
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:0.04em;
+  font-stretch:condensed;
+}
+#app{max-width:520px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; position:relative;}
+
+/* ---------- top bar ---------- */
+.topbar{
+  position:sticky; top:0; z-index:20;
+  background:linear-gradient(180deg, rgba(18,19,15,0.98), rgba(18,19,15,0.9));
+  backdrop-filter:blur(6px);
+  padding:18px 18px 12px;
+  border-bottom:1px solid var(--line);
+}
+.topbar .brand{
+  display:flex; align-items:baseline; gap:8px;
+}
+.topbar .brand .mark{
+  width:10px;height:10px;border-radius:2px;background:var(--ember);
+  transform:rotate(45deg);
+  box-shadow:0 0 12px var(--ember);
+}
+.topbar h1{font-size:20px;}
+.topbar .sub{color:var(--ink-faint); font-size:12px; margin-top:2px;}
+
+/* ---------- content ---------- */
+.view{padding:16px 16px 100px; flex:1; animation:fadein .18s ease;}
+@keyframes fadein{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;}}
+
+.card{
+  background:var(--bg-card);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:16px;
+  margin-bottom:12px;
+}
+.card + .card{margin-top:0;}
+.row{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+.stat-grid{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:14px;}
+.stat{
+  background:var(--bg-card); border:1px solid var(--line); border-radius:var(--radius);
+  padding:14px 10px; text-align:center;
+}
+.stat .num{font-size:26px; font-weight:800; font-family:inherit;}
+.stat .num.ember{color:var(--ember);}
+.stat .num.steel{color:var(--steel);}
+.stat .lbl{font-size:10px; color:var(--ink-faint); text-transform:uppercase; letter-spacing:0.08em; margin-top:2px;}
+
+.section-title{
+  display:flex; align-items:center; gap:8px;
+  font-size:12px; text-transform:uppercase; letter-spacing:0.12em; color:var(--ink-faint);
+  margin:22px 0 10px;
+}
+.section-title::after{content:""; flex:1; height:1px; background:var(--line);}
+
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  border:none; border-radius:10px; padding:12px 16px;
+  font-size:14px; font-weight:700; cursor:pointer;
+  background:var(--bg-raised); color:var(--ink); border:1px solid var(--line);
+}
+.btn.primary{background:var(--ember); color:#1a0d06;}
+.btn.steel{background:var(--steel); color:#04211f;}
+.btn.ghost{background:transparent; border:1px dashed var(--line); color:var(--ink-dim);}
+.btn.block{width:100%;}
+.btn.sm{padding:8px 12px; font-size:12px;}
+.btn:active{transform:scale(0.97);}
+.icon-btn{background:none;border:none;color:var(--ink-faint);font-size:18px;cursor:pointer;padding:4px 8px;}
+
+.empty{
+  text-align:center; padding:40px 20px; color:var(--ink-faint);
+}
+.empty .glyph{font-size:34px; margin-bottom:10px; opacity:.6;}
+.empty .hint{font-size:13px; margin-top:6px;}
+
+.workout-item{
+  display:flex; justify-content:space-between; align-items:center;
+  padding:12px 0; border-bottom:1px solid var(--line);
+}
+.workout-item:last-child{border-bottom:none;}
+.workout-item .name{font-weight:700; font-size:15px;}
+.workout-item .meta{font-size:12px; color:var(--ink-faint); margin-top:2px;}
+.chev{color:var(--ink-faint); font-size:18px;}
+
+input,select{
+  width:100%; background:var(--bg-raised); border:1px solid var(--line);
+  color:var(--ink); border-radius:10px; padding:11px 12px; font-size:14px;
+  font-family:inherit;
+}
+input:focus,select:focus{outline:1px solid var(--ember);}
+label{font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:var(--ink-faint); display:block; margin-bottom:6px;}
+.field{margin-bottom:14px;}
+.field-row{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+
+.exercise-block{
+  border:1px solid var(--line); border-radius:var(--radius); padding:14px; margin-bottom:12px; background:var(--bg-raised);
+}
+.exercise-block .ex-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;}
+.exercise-block .ex-name{font-weight:800; font-size:15px;}
+.set-row{
+  display:grid; grid-template-columns:28px 1fr 1fr 30px; gap:8px; align-items:center; margin-bottom:8px;
+}
+.set-row .set-idx{color:var(--ink-faint); font-size:12px; text-align:center;}
+.set-row input{padding:9px 10px; font-size:13px;}
+.pr-tag{
+  display:inline-block; background:var(--ember-dim); color:var(--ember); font-size:10px; font-weight:800;
+  padding:2px 6px; border-radius:6px; text-transform:uppercase; letter-spacing:.05em; margin-left:6px;
+}
+
+/* ---------- bottom nav ---------- */
+.tabbar{
+  position:fixed; bottom:0; left:50%; transform:translateX(-50%);
+  width:100%; max-width:520px;
+  background:rgba(27,28,23,0.97); backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);
+  display:flex; z-index:30;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.tabbar button{
+  flex:1; background:none; border:none; color:var(--ink-faint);
+  display:flex; flex-direction:column; align-items:center; gap:3px;
+  padding:10px 4px 8px; font-size:10px; text-transform:uppercase; letter-spacing:.06em;
+  cursor:pointer; font-family:inherit;
+}
+.tabbar button .ic{font-size:19px;}
+.tabbar button.active{color:var(--ember);}
+
+/* ---------- exercise picker ---------- */
+.picker-list{max-height:340px; overflow-y:auto; margin-top:10px;}
+.picker-item{
+  padding:11px 4px; border-bottom:1px solid var(--line);
+  display:flex; justify-content:space-between; align-items:center; cursor:pointer;
+}
+.picker-item .cat{font-size:11px; color:var(--ink-faint);}
+.overlay{
+  position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:40;
+  display:flex; align-items:flex-end;
+}
+.sheet{
+  background:var(--bg-raised); width:100%; max-width:520px; margin:0 auto;
+  border-radius:20px 20px 0 0; padding:18px; max-height:82vh; overflow-y:auto;
+  border-top:1px solid var(--line);
+}
+.sheet-handle{width:36px;height:4px;background:var(--line);border-radius:4px;margin:0 auto 14px;}
+
+/* ---------- chart ---------- */
+canvas{width:100%; display:block;}
+.legend{display:flex; gap:14px; font-size:11px; color:var(--ink-faint); margin-top:8px;}
+.legend .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;}
+.chip-row{display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:10px;}
+.chip-row::-webkit-scrollbar{display:none;}
+.chip{
+  flex:0 0 auto; padding:7px 14px; border-radius:20px; border:1px solid var(--line);
+  font-size:12px; color:var(--ink-dim); background:var(--bg-card); white-space:nowrap; cursor:pointer;
+}
+.chip.active{background:var(--ember); color:#1a0d06; border-color:var(--ember); font-weight:700;}
+
+.toast{
+  position:fixed; bottom:90px; left:50%; transform:translateX(-50%);
+  background:var(--ink); color:var(--bg); padding:10px 18px; border-radius:20px;
+  font-size:13px; font-weight:700; z-index:60; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s;
+}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(-6px);}
+
+.pr-banner{
+  background:linear-gradient(135deg, var(--ember-dim), transparent);
+  border:1px solid var(--ember-dim); border-radius:var(--radius);
+  padding:14px; margin-bottom:14px; display:flex; align-items:center; gap:12px;
+}
+.pr-banner .glyph{font-size:26px;}
+.pr-banner b{color:var(--ember);}
+
+textarea{width:100%; background:var(--bg-raised); border:1px solid var(--line); color:var(--ink); border-radius:10px; padding:11px; font-family:inherit; font-size:13px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="brand">
+      <span class="mark"></span>
+      <h1 class="display">IRONLOG</h1>
+    </div>
+    <div class="sub" id="topbarSub">your training, tracked</div>
+  </div>
+  <div class="view" id="view"></div>
+  <div class="tabbar" id="tabbar">
+    <button data-tab="home"><span class="ic">⌂</span>Home</button>
+    <button data-tab="log"><span class="ic">✚</span>Log</button>
+    <button data-tab="history"><span class="ic">☰</span>History</button>
+    <button data-tab="progress"><span class="ic">📈</span>Progress</button>
+    <button data-tab="settings"><span class="ic">⚙</span>More</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ DATA LAYER ============ */
+const DB_KEY = "ironlog.v1";
+const DEFAULT_EXERCISES = [
+  {id:"bench-press",name:"Bench Press",cat:"Push"},
+  {id:"incline-db-press",name:"Incline DB Press",cat:"Push"},
+  {id:"overhead-press",name:"Overhead Press",cat:"Push"},
+  {id:"tricep-pushdown",name:"Tricep Pushdown",cat:"Push"},
+  {id:"pull-up",name:"Pull-Up",cat:"Pull"},
+  {id:"barbell-row",name:"Barbell Row",cat:"Pull"},
+  {id:"lat-pulldown",name:"Lat Pulldown",cat:"Pull"},
+  {id:"bicep-curl",name:"Bicep Curl",cat:"Pull"},
+  {id:"squat",name:"Back Squat",cat:"Legs"},
+  {id:"deadlift",name:"Deadlift",cat:"Legs"},
+  {id:"leg-press",name:"Leg Press",cat:"Legs"},
+  {id:"romanian-deadlift",name:"Romanian Deadlift",cat:"Legs"},
+  {id:"lunges",name:"Walking Lunges",cat:"Legs"},
+  {id:"plank",name:"Plank",cat:"Core"},
+  {id:"hanging-leg-raise",name:"Hanging Leg Raise",cat:"Core"},
+];
+
+function loadDB(){
+  try{
+    const raw = localStorage.getItem(DB_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return {exercises: DEFAULT_EXERCISES.slice(), workouts: [], bodyweight: []};
+}
+function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
+let DB = loadDB();
+
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function toast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=>t.classList.remove("show"), 1800);
+}
+function fmtDate(d){
+  const dt = new Date(d);
+  return dt.toLocaleDateString(undefined,{month:"short",day:"numeric"});
+}
+function isoWeek(d){
+  const dt = new Date(d);
+  dt.setHours(0,0,0,0);
+  dt.setDate(dt.getDate() + 3 - ((dt.getDay()+6)%7));
+  const week1 = new Date(dt.getFullYear(),0,4);
+  return dt.getFullYear()+"-W"+(1+Math.round(((dt-week1)/86400000 - 3 + ((week1.getDay()+6)%7))/7));
+}
+function startOfWeek(d){
+  const dt=new Date(d); const day=(dt.getDay()+6)%7; dt.setDate(dt.getDate()-day); dt.setHours(0,0,0,0); return dt;
+}
+function exName(id){ const e = DB.exercises.find(x=>x.id===id); return e? e.name : "Exercise"; }
+function allSetsFor(exId){
+  const out=[];
+  DB.workouts.forEach(w=>{
+    w.exercises.forEach(we=>{
+      if(we.exerciseId===exId){
+        we.sets.forEach(s=> out.push({date:w.date, reps:s.reps, weight:s.weight}));
+      }
+    });
+  });
+  return out.sort((a,b)=> new Date(a.date)-new Date(b.date));
+}
+function estOneRM(w,r){ if(!r||!w) return 0; return r===1? w : w*(1+r/30); }
+
+/* ---- training-pattern based suggestion ---- */
+function categoryStats(){
+  const stats = {};
+  DB.workouts.forEach(w=>{
+    w.exercises.forEach(we=>{
+      const ex = DB.exercises.find(e=>e.id===we.exerciseId);
+      const cat = ex? ex.cat : "Other";
+      if(!stats[cat]) stats[cat] = {lastDate:null, count:0};
+      stats[cat].count++;
+      if(!stats[cat].lastDate || new Date(w.date) > new Date(stats[cat].lastDate)) stats[cat].lastDate = w.date;
+    });
+  });
+  return stats;
+}
+function exerciseFrequency(cat){
+  const freq = {};
+  DB.workouts.forEach(w=>{
+    w.exercises.forEach(we=>{
+      const ex = DB.exercises.find(e=>e.id===we.exerciseId);
+      if(ex && ex.cat===cat) freq[we.exerciseId] = (freq[we.exerciseId]||0)+1;
+    });
+  });
+  return freq;
+}
+function lastPerformance(exId){
+  const sets = allSetsFor(exId);
+  return sets.length? sets[sets.length-1] : null;
+}
+function buildSuggestion(cat){
+  const inCat = DB.exercises.filter(e=>e.cat===cat);
+  const freq = exerciseFrequency(cat);
+  const pool = (inCat.length? inCat : DB.exercises).slice();
+  pool.sort((a,b)=> (freq[b.id]||0)-(freq[a.id]||0));
+  const picks = pool.slice(0, Math.min(5, Math.max(3,pool.length)));
+  return {
+    cat,
+    exercises: picks.map(e=>{
+      const last = lastPerformance(e.id);
+      return {id:e.id, name:e.name, lastWeight: last? last.weight:null, lastReps: last? last.reps:null};
+    })
+  };
+}
+function suggestWorkout(){
+  const cats = [...new Set(DB.exercises.map(e=>e.cat))];
+  if(!cats.length) return null;
+  if(!DB.workouts.length) return buildSuggestion(cats[0]);
+
+  const stats = categoryStats();
+  const lastWorkout = DB.workouts.slice().sort((a,b)=> new Date(b.date)-new Date(a.date))[0];
+  const lastCats = new Set(lastWorkout.exercises.map(we=>{
+    const ex = DB.exercises.find(e=>e.id===we.exerciseId);
+    return ex? ex.cat : "Other";
+  }));
+  const now = new Date();
+  let best = cats[0], bestScore = -Infinity;
+  cats.forEach(cat=>{
+    const s = stats[cat];
+    let score = s && s.lastDate ? (now - new Date(s.lastDate))/86400000 : 999;
+    if(lastCats.has(cat) && lastCats.size < cats.length) score -= 3; // favor rotating away from yesterday's focus
+    if(score > bestScore){ bestScore = score; best = cat; }
+  });
+  return buildSuggestion(best);
+}
+
+/* ============ ROUTER ============ */
+let currentTab = "home";
+const viewEl = document.getElementById("view");
+
+function setTab(tab){
+  currentTab = tab;
+  document.querySelectorAll(".tabbar button").forEach(b=>b.classList.toggle("active", b.dataset.tab===tab));
+  render();
+}
+document.getElementById("tabbar").addEventListener("click", e=>{
+  const btn = e.target.closest("button"); if(!btn) return;
+  setTab(btn.dataset.tab);
+});
+
+function render(){
+  document.getElementById("topbarSub").textContent = {
+    home:"your training, tracked", log:"log a session", history:"past sessions",
+    progress:"trends over time", settings:"exercises & data"
+  }[currentTab];
+  if(currentTab==="home") renderHome();
+  else if(currentTab==="log") renderLog();
+  else if(currentTab==="history") renderHistory();
+  else if(currentTab==="progress") renderProgress();
+  else if(currentTab==="settings") renderSettings();
+}
+
+/* ============ HOME ============ */
+function renderHome(){
+  const now = new Date();
+  const wkStart = startOfWeek(now);
+  const thisWeekWorkouts = DB.workouts.filter(w=> new Date(w.date) >= wkStart);
+  const totalVolume = w => w.exercises.reduce((s,we)=> s+we.sets.reduce((s2,st)=> s2+(st.reps*st.weight||0),0),0);
+  const weekVolume = thisWeekWorkouts.reduce((s,w)=> s+totalVolume(w), 0);
+
+  // streak: consecutive weeks with >=1 workout
+  let streak = 0;
+  for(let i=0;i<52;i++){
+    const ws = new Date(wkStart); ws.setDate(ws.getDate()-7*i);
+    const we = new Date(ws); we.setDate(we.getDate()+7);
+    const has = DB.workouts.some(w=> new Date(w.date)>=ws && new Date(w.date)<we);
+    if(has) streak++; else break;
+  }
+
+  const suggestion = suggestWorkout();
+  const recent = DB.workouts.slice().sort((a,b)=> new Date(b.date)-new Date(a.date)).slice(0,4);
+
+  // recent PRs (last 14 days)
+  const prs = [];
+  DB.workouts.slice().sort((a,b)=> new Date(a.date)-new Date(b.date)).forEach(w=>{
+    w.exercises.forEach(we=>{
+      const prior = allSetsFor(we.exerciseId).filter(s=> new Date(s.date) < new Date(w.date));
+      const priorMax = prior.length? Math.max(...prior.map(s=>s.weight)) : 0;
+      const sessMax = Math.max(...we.sets.map(s=>s.weight||0), 0);
+      if(sessMax>priorMax && sessMax>0){
+        prs.push({date:w.date, ex:we.exerciseId, weight:sessMax});
+      }
+    });
+  });
+  const lastPR = prs[prs.length-1];
+
+  viewEl.innerHTML = `
+    <div class="stat-grid">
+      <div class="stat"><div class="num ember">${thisWeekWorkouts.length}</div><div class="lbl">This week</div></div>
+      <div class="stat"><div class="num steel">${streak}</div><div class="lbl">Week streak</div></div>
+      <div class="stat"><div class="num">${weekVolume>=1000? (weekVolume/1000).toFixed(1)+"k" : weekVolume}</div><div class="lbl">Volume</div></div>
+    </div>
+    ${lastPR? `<div class="pr-banner"><div class="glyph">🏆</div><div><b>New PR</b> — ${exName(lastPR.ex)} @ ${lastPR.weight}<span class="mono"></span> on ${fmtDate(lastPR.date)}</div></div>` : ""}
+    ${suggestion? `
+    <div class="card" style="border-color:var(--steel-dim);">
+      <div class="row" style="margin-bottom:2px;">
+        <div style="font-size:10px; text-transform:uppercase; letter-spacing:.1em; color:var(--steel);">Suggested for today</div>
+        <span style="font-size:10px; color:var(--ink-faint);">${DB.workouts.length? "based on your training pattern" : "starter pick"}</span>
+      </div>
+      <h3 style="font-size:18px; margin:6px 0 10px;">${suggestion.cat} Day</h3>
+      ${suggestion.exercises.map(e=>`
+        <div class="row" style="padding:6px 0; border-bottom:1px solid var(--line); font-size:13px;">
+          <span>${e.name}</span>
+          <span class="mono" style="color:var(--ink-faint);">${e.lastWeight!=null? 'last '+e.lastWeight+'×'+e.lastReps : 'new'}</span>
+        </div>
+      `).join("")}
+      <button class="btn steel block" id="startSuggestedBtn" style="margin-top:12px;">Start ${suggestion.cat} Day</button>
+    </div>
+    <button class="btn ghost block" id="startBtn" style="margin-bottom:6px;">＋ Start Blank Workout</button>
+    ` : `<button class="btn primary block" id="startBtn" style="margin-bottom:6px;">＋ Start Today's Workout</button>`}
+    <div class="section-title">Recent sessions</div>
+    ${recent.length? recent.map(w=>`
+      <div class="card" style="padding:0;">
+        <div class="workout-item" style="padding:14px;" data-open="${w.id}">
+          <div>
+            <div class="name">${w.name}</div>
+            <div class="meta">${fmtDate(w.date)} · ${w.exercises.length} exercises</div>
+          </div>
+          <div class="chev">›</div>
+        </div>
+      </div>`).join("") : `<div class="empty"><div class="glyph">🏋️</div>No sessions yet.<div class="hint">Tap "Start Today's Workout" to log your first one.</div></div>`}
+  `;
+  document.getElementById("startBtn").onclick = ()=>{ draft = null; setTab("log"); };
+  const suggestedBtn = document.getElementById("startSuggestedBtn");
+  if(suggestedBtn) suggestedBtn.onclick = ()=>{
+    draft = newDraft();
+    draft.name = suggestion.cat + " Day";
+    draft.exercises = suggestion.exercises.map(e=>({
+      exerciseId: e.id,
+      sets: [{weight: e.lastWeight||0, reps: e.lastReps||0}]
+    }));
+    setTab("log");
+  };
+  viewEl.querySelectorAll("[data-open]").forEach(el=> el.onclick = ()=> openWorkoutDetail(el.dataset.open));
+}
+
+/* ============ LOG WORKOUT ============ */
+let draft = null;
+function newDraft(){
+  return { id: uid(), date: new Date().toISOString().slice(0,10), name:"Workout", exercises: [] };
+}
+function renderLog(){
+  if(!draft) draft = newDraft();
+  viewEl.innerHTML = `
+    <div class="card">
+      <div class="field-row">
+        <div class="field"><label>Date</label><input type="date" id="wDate" value="${draft.date}"></div>
+        <div class="field"><label>Session name</label><input type="text" id="wName" value="${draft.name}" placeholder="Push Day"></div>
+      </div>
+    </div>
+    <div id="exList"></div>
+    <button class="btn ghost block" id="addExBtn" style="margin-bottom:14px;">＋ Add Exercise</button>
+    ${draft.exercises.length? `<button class="btn primary block" id="saveWorkoutBtn">Save Workout</button>` : ""}
+  `;
+  document.getElementById("wDate").oninput = e=> draft.date = e.target.value;
+  document.getElementById("wName").oninput = e=> draft.name = e.target.value;
+  document.getElementById("addExBtn").onclick = openExercisePicker;
+  const saveBtn = document.getElementById("saveWorkoutBtn");
+  if(saveBtn) saveBtn.onclick = saveDraftWorkout;
+  renderExList();
+}
+function renderExList(){
+  const el = document.getElementById("exList");
+  el.innerHTML = draft.exercises.map((we, i)=>{
+    const prior = allSetsFor(we.exerciseId);
+    const priorMax = prior.length? Math.max(...prior.map(s=>s.weight)) : 0;
+    return `
+    <div class="exercise-block" data-i="${i}">
+      <div class="ex-head">
+        <div class="ex-name">${exName(we.exerciseId)}</div>
+        <button class="icon-btn" data-remove-ex="${i}">✕</button>
+      </div>
+      ${we.sets.map((s,j)=>{
+        const isPR = s.weight>0 && s.weight>=priorMax && s.weight>0 && (priorMax>0? s.weight>priorMax : true) ;
+        return `
+        <div class="set-row">
+          <div class="set-idx">${j+1}</div>
+          <input type="number" inputmode="decimal" placeholder="Weight" value="${s.weight||''}" data-set="${i}:${j}:weight">
+          <input type="number" inputmode="numeric" placeholder="Reps" value="${s.reps||''}" data-set="${i}:${j}:reps">
+          <button class="icon-btn" data-remove-set="${i}:${j}">✕</button>
+        </div>`;
+      }).join("")}
+      <button class="btn sm ghost" data-add-set="${i}">＋ Add Set</button>
+    </div>`;
+  }).join("");
+
+  el.querySelectorAll("[data-set]").forEach(inp=>{
+    inp.oninput = e=>{
+      const [i,j,field] = e.target.dataset.set.split(":");
+      draft.exercises[i].sets[j][field] = parseFloat(e.target.value)||0;
+    };
+  });
+  el.querySelectorAll("[data-add-set]").forEach(btn=>{
+    btn.onclick = ()=>{
+      const i = btn.dataset.addSet;
+      const sets = draft.exercises[i].sets;
+      const last = sets[sets.length-1];
+      draft.exercises[i].sets.push({weight: last? last.weight:0, reps: last? last.reps:0});
+      renderExList();
+    };
+  });
+  el.querySelectorAll("[data-remove-set]").forEach(btn=>{
+    btn.onclick = ()=>{
+      const [i,j] = btn.dataset.removeSet.split(":");
+      draft.exercises[i].sets.splice(j,1);
+      renderExList();
+    };
+  });
+  el.querySelectorAll("[data-remove-ex]").forEach(btn=>{
+    btn.onclick = ()=>{
+      draft.exercises.splice(btn.dataset.removeEx,1);
+      renderLog();
+    };
+  });
+}
+function openExercisePicker(){
+  const cats = [...new Set(DB.exercises.map(e=>e.cat))];
+  const overlay = document.createElement("div");
+  overlay.className = "overlay";
+  overlay.innerHTML = `
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <label>Search exercises</label>
+      <input type="text" id="exSearch" placeholder="Type to filter...">
+      <div class="picker-list" id="pickerList"></div>
+      <button class="btn ghost block" id="newExBtn" style="margin-top:10px;">＋ Create New Exercise</button>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e=>{ if(e.target===overlay) overlay.remove(); };
+
+  function draw(filter){
+    const list = DB.exercises.filter(e=> e.name.toLowerCase().includes((filter||"").toLowerCase()));
+    document.getElementById("pickerList").innerHTML = list.map(e=>`
+      <div class="picker-item" data-pick="${e.id}"><span>${e.name}</span><span class="cat">${e.cat}</span></div>
+    `).join("") || `<div class="empty" style="padding:20px;">No matches</div>`;
+    document.querySelectorAll("[data-pick]").forEach(item=>{
+      item.onclick = ()=>{
+        draft.exercises.push({exerciseId:item.dataset.pick, sets:[{weight:0,reps:0}]});
+        overlay.remove();
+        renderLog();
+      };
+    });
+  }
+  draw("");
+  document.getElementById("exSearch").oninput = e=> draw(e.target.value);
+  document.getElementById("newExBtn").onclick = ()=>{
+    const name = prompt("Exercise name:");
+    if(!name) return;
+    const cat = prompt("Category (e.g. Push, Pull, Legs, Core):","Other") || "Other";
+    const id = name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+uid().slice(0,4);
+    DB.exercises.push({id,name,cat});
+    saveDB();
+    draft.exercises.push({exerciseId:id, sets:[{weight:0,reps:0}]});
+    overlay.remove();
+    renderLog();
+  };
+}
+function saveDraftWorkout(){
+  draft.exercises = draft.exercises.filter(we=> we.sets.some(s=> s.weight>0 || s.reps>0));
+  if(!draft.exercises.length){ toast("Add at least one set"); return; }
+  const existingIdx = DB.workouts.findIndex(w=>w.id===draft.id);
+  if(existingIdx>=0) DB.workouts[existingIdx]=draft; else DB.workouts.push(draft);
+  saveDB();
+  toast("Workout saved");
+  draft = null;
+  setTab("home");
+}
+
+/* ============ HISTORY ============ */
+function renderHistory(){
+  const list = DB.workouts.slice().sort((a,b)=> new Date(b.date)-new Date(a.date));
+  viewEl.innerHTML = list.length? `
+    <div class="card" style="padding:0;">
+      ${list.map(w=>`
+        <div class="workout-item" style="padding:14px;" data-open="${w.id}">
+          <div>
+            <div class="name">${w.name}</div>
+            <div class="meta">${fmtDate(w.date)} · ${w.exercises.length} exercises · ${w.exercises.reduce((s,e)=>s+e.sets.length,0)} sets</div>
+          </div>
+          <div class="chev">›</div>
+        </div>
+      `).join("")}
+    </div>
+  ` : `<div class="empty"><div class="glyph">📓</div>No history yet.</div>`;
+  viewEl.querySelectorAll("[data-open]").forEach(el=> el.onclick=()=> openWorkoutDetail(el.dataset.open));
+}
+function openWorkoutDetail(id){
+  const w = DB.workouts.find(x=>x.id===id); if(!w) return;
+  const overlay = document.createElement("div");
+  overlay.className="overlay";
+  overlay.innerHTML = `
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="row" style="margin-bottom:10px;">
+        <h2>${w.name}</h2>
+        <div>
+          <button class="icon-btn" id="editBtn">✎</button>
+          <button class="icon-btn" id="delBtn">🗑</button>
+        </div>
+      </div>
+      <div class="meta" style="color:var(--ink-faint); font-size:12px; margin-bottom:14px;">${fmtDate(w.date)}</div>
+      ${w.exercises.map(we=>`
+        <div class="exercise-block">
+          <div class="ex-head"><div class="ex-name">${exName(we.exerciseId)}</div></div>
+          ${we.sets.map((s,i)=>`<div class="row" style="padding:6px 0; border-bottom:1px solid var(--line); font-size:14px;">
+            <span class="mono">Set ${i+1}</span><span class="mono">${s.weight} × ${s.reps}</span>
+          </div>`).join("")}
+        </div>
+      `).join("")}
+      <button class="btn ghost block" id="closeBtn">Close</button>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e=>{ if(e.target===overlay) overlay.remove(); };
+  document.getElementById("closeBtn").onclick = ()=> overlay.remove();
+  document.getElementById("delBtn").onclick = ()=>{
+    if(confirm("Delete this workout?")){
+      DB.workouts = DB.workouts.filter(x=>x.id!==id);
+      saveDB(); overlay.remove(); render();
+    }
+  };
+  document.getElementById("editBtn").onclick = ()=>{
+    draft = JSON.parse(JSON.stringify(w));
+    overlay.remove();
+    setTab("log");
+  };
+}
+
+/* ============ PROGRESS ============ */
+let progressExId = null;
+function renderProgress(){
+  if(!DB.exercises.length){ viewEl.innerHTML = `<div class="empty">No exercises yet.</div>`; return; }
+  const exWithData = DB.exercises.filter(e=> allSetsFor(e.id).length>0);
+  if(!progressExId || !exWithData.some(e=>e.id===progressExId)){
+    progressExId = exWithData.length? exWithData[0].id : DB.exercises[0].id;
+  }
+
+  viewEl.innerHTML = `
+    <div class="chip-row" id="exChips">
+      ${DB.exercises.map(e=>`<div class="chip ${e.id===progressExId?'active':''}" data-chip="${e.id}">${e.name}</div>`).join("")}
+    </div>
+    <div id="progressBody"></div>
+    <div class="section-title">Weekly volume (all exercises)</div>
+    <div class="card"><canvas id="volChart" height="140"></canvas></div>
+  `;
+  document.querySelectorAll("[data-chip]").forEach(chip=>{
+    chip.onclick = ()=>{ progressExId = chip.dataset.chip; renderProgress(); };
+  });
+  drawExerciseProgress(progressExId);
+  drawWeeklyVolume();
+}
+function drawExerciseProgress(exId){
+  const data = allSetsFor(exId);
+  const body = document.getElementById("progressBody");
+  if(!data.length){
+    body.innerHTML = `<div class="empty" style="padding:24px;">No sets logged for this exercise yet.</div>`;
+    return;
+  }
+  const bySession = {};
+  data.forEach(s=>{
+    if(!bySession[s.date]) bySession[s.date] = {max:0, vol:0};
+    bySession[s.date].max = Math.max(bySession[s.date].max, s.weight);
+    bySession[s.date].vol += s.weight*s.reps;
+  });
+  const dates = Object.keys(bySession).sort((a,b)=>new Date(a)-new Date(b));
+  const maxSeries = dates.map(d=>bySession[d].max);
+  const best = Math.max(...maxSeries);
+  const first = maxSeries[0];
+  const change = first? (((best-first)/first)*100).toFixed(0) : 0;
+
+  body.innerHTML = `
+    <div class="stat-grid">
+      <div class="stat"><div class="num ember">${best}</div><div class="lbl">Best weight</div></div>
+      <div class="stat"><div class="num steel">${dates.length}</div><div class="lbl">Sessions</div></div>
+      <div class="stat"><div class="num">${change>=0?'+':''}${change}%</div><div class="lbl">Since start</div></div>
+    </div>
+    <div class="card"><canvas id="trendChart" height="150"></canvas>
+      <div class="legend"><span><span class="dot" style="background:var(--ember)"></span>Max weight / session</span></div>
+    </div>
+  `;
+  drawLineChart("trendChart", dates.map(d=>fmtDate(d)), maxSeries, "#ff5a2b");
+}
+function drawWeeklyVolume(){
+  const byWeek = {};
+  DB.workouts.forEach(w=>{
+    const ws = startOfWeek(w.date).toISOString().slice(0,10);
+    const vol = w.exercises.reduce((s,we)=> s+we.sets.reduce((s2,st)=>s2+(st.weight*st.reps||0),0),0);
+    byWeek[ws] = (byWeek[ws]||0) + vol;
+  });
+  const weeks = Object.keys(byWeek).sort((a,b)=>new Date(a)-new Date(b)).slice(-10);
+  drawBarChart("volChart", weeks.map(w=>fmtDate(w)), weeks.map(w=>byWeek[w]), "#5fd0c9");
+}
+
+/* ---- lightweight canvas charts, no external deps ---- */
+function setupCanvas(id){
+  const canvas = document.getElementById(id);
+  const dpr = window.devicePixelRatio||1;
+  const cssW = canvas.clientWidth || canvas.parentElement.clientWidth-32;
+  const cssH = parseInt(canvas.getAttribute("height"))||140;
+  canvas.width = cssW*dpr; canvas.height = cssH*dpr;
+  canvas.style.height = cssH+"px";
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr,dpr);
+  return {ctx, w:cssW, h:cssH};
+}
+function drawLineChart(id, labels, values, color){
+  if(!values.length) return;
+  const {ctx,w,h} = setupCanvas(id);
+  const pad = {l:34, r:10, t:14, b:22};
+  const max = Math.max(...values)*1.15 || 1;
+  const min = Math.min(0, Math.min(...values));
+  const stepX = (w-pad.l-pad.r)/Math.max(1,values.length-1);
+  const yFor = v => h-pad.b - ((v-min)/(max-min||1))*(h-pad.t-pad.b);
+  const xFor = i => pad.l + i*stepX;
+
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle = "#33342c"; ctx.lineWidth=1;
+  for(let g=0; g<=3; g++){
+    const y = pad.t + g*(h-pad.t-pad.b)/3;
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(w-pad.r,y); ctx.stroke();
+  }
+  ctx.fillStyle = "#63655a"; ctx.font="10px sans-serif"; ctx.textAlign="right";
+  for(let g=0; g<=3; g++){
+    const val = max - g*(max-min)/3;
+    ctx.fillText(Math.round(val), pad.l-6, pad.t + g*(h-pad.t-pad.b)/3 + 3);
+  }
+  // area fill
+  ctx.beginPath();
+  values.forEach((v,i)=>{ const x=xFor(i), y=yFor(v); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+  ctx.lineTo(xFor(values.length-1), h-pad.b); ctx.lineTo(xFor(0), h-pad.b); ctx.closePath();
+  ctx.fillStyle = color+"22"; ctx.fill();
+  // line
+  ctx.beginPath();
+  values.forEach((v,i)=>{ const x=xFor(i), y=yFor(v); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+  ctx.strokeStyle=color; ctx.lineWidth=2.2; ctx.lineJoin="round"; ctx.stroke();
+  // points
+  values.forEach((v,i)=>{
+    const x=xFor(i), y=yFor(v);
+    ctx.beginPath(); ctx.arc(x,y,3,0,7); ctx.fillStyle=color; ctx.fill();
+  });
+  // x labels (sparse)
+  ctx.fillStyle="#63655a"; ctx.font="9px sans-serif"; ctx.textAlign="center";
+  const showEvery = Math.max(1, Math.ceil(labels.length/5));
+  labels.forEach((l,i)=>{ if(i%showEvery===0 || i===labels.length-1) ctx.fillText(l, xFor(i), h-4); });
+}
+function drawBarChart(id, labels, values, color){
+  const {ctx,w,h} = setupCanvas(id);
+  ctx.clearRect(0,0,w,h);
+  if(!values.length){
+    ctx.fillStyle="#63655a"; ctx.font="12px sans-serif"; ctx.textAlign="center";
+    ctx.fillText("No data yet", w/2, h/2);
+    return;
+  }
+  const pad={l:34,r:10,t:14,b:22};
+  const max = Math.max(...values)*1.15 || 1;
+  const bw = (w-pad.l-pad.r)/values.length;
+  ctx.strokeStyle="#33342c";
+  for(let g=0; g<=3; g++){
+    const y = pad.t + g*(h-pad.t-pad.b)/3;
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(w-pad.r,y); ctx.stroke();
+  }
+  values.forEach((v,i)=>{
+    const bh = (v/max)*(h-pad.t-pad.b);
+    const x = pad.l + i*bw + bw*0.2;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, h-pad.b-bh, bw*0.6, bh);
+  });
+  ctx.fillStyle="#63655a"; ctx.font="9px sans-serif"; ctx.textAlign="center";
+  const showEvery = Math.max(1, Math.ceil(labels.length/5));
+  labels.forEach((l,i)=>{ if(i%showEvery===0 || i===labels.length-1) ctx.fillText(l, pad.l+i*bw+bw*0.5, h-4); });
+}
+
+/* ============ SETTINGS ============ */
+function renderSettings(){
+  viewEl.innerHTML = `
+    <div class="section-title">Exercise library</div>
+    <div class="card">
+      ${DB.exercises.map(e=>`
+        <div class="row" style="padding:8px 0; border-bottom:1px solid var(--line);">
+          <div><b>${e.name}</b> <span class="meta" style="color:var(--ink-faint); font-size:12px;">${e.cat}</span></div>
+          <button class="icon-btn" data-del-ex="${e.id}">✕</button>
+        </div>
+      `).join("")}
+      <button class="btn ghost block" id="addExSettings" style="margin-top:10px;">＋ New Exercise</button>
+    </div>
+    <div class="section-title">Body weight log</div>
+    <div class="card">
+      <div class="field-row">
+        <div class="field"><label>Weight</label><input type="number" id="bwInput" placeholder="e.g. 78"></div>
+        <div class="field"><label>Date</label><input type="date" id="bwDate" value="${new Date().toISOString().slice(0,10)}"></div>
+      </div>
+      <button class="btn primary block" id="bwSave">Log Body Weight</button>
+      ${DB.bodyweight.length? `<div style="margin-top:14px;"><canvas id="bwChart" height="120"></canvas></div>` : ""}
+    </div>
+    <div class="section-title">Data</div>
+    <div class="card">
+      <button class="btn block" id="exportBtn" style="margin-bottom:10px;">⬇ Export backup (JSON)</button>
+      <button class="btn block" id="importBtn" style="margin-bottom:10px;">⬆ Import backup</button>
+      <input type="file" id="importFile" accept="application/json" style="display:none;">
+      <button class="btn block" id="wipeBtn" style="color:var(--danger); border-color:var(--danger);">Erase all data</button>
+    </div>
+    <div class="empty" style="padding:10px 4px; text-align:left;">
+      <div style="font-size:12px; color:var(--ink-faint);">IRONLOG stores everything on this device only — nothing is sent anywhere. Use export to back up or move to a new phone.</div>
+    </div>
+  `;
+  document.querySelectorAll("[data-del-ex]").forEach(btn=>{
+    btn.onclick = ()=>{
+      if(confirm("Remove this exercise? Past logged sets stay in history.")){
+        DB.exercises = DB.exercises.filter(e=>e.id!==btn.dataset.delEx);
+        saveDB(); renderSettings();
+      }
+    };
+  });
+  document.getElementById("addExSettings").onclick = ()=>{
+    const name = prompt("Exercise name:"); if(!name) return;
+    const cat = prompt("Category:","Other")||"Other";
+    DB.exercises.push({id:name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+uid().slice(0,4), name, cat});
+    saveDB(); renderSettings();
+  };
+  document.getElementById("bwSave").onclick = ()=>{
+    const w = parseFloat(document.getElementById("bwInput").value);
+    const d = document.getElementById("bwDate").value;
+    if(!w){ toast("Enter a weight"); return; }
+    DB.bodyweight.push({date:d, weight:w});
+    saveDB(); toast("Logged"); renderSettings();
+  };
+  if(DB.bodyweight.length){
+    const sorted = DB.bodyweight.slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
+    drawLineChart("bwChart", sorted.map(b=>fmtDate(b.date)), sorted.map(b=>b.weight), "#e8b23d");
+  }
+  document.getElementById("exportBtn").onclick = ()=>{
+    const blob = new Blob([JSON.stringify(DB,null,2)], {type:"application/json"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "ironlog-backup-"+new Date().toISOString().slice(0,10)+".json";
+    a.click();
+  };
+  document.getElementById("importBtn").onclick = ()=> document.getElementById("importFile").click();
+  document.getElementById("importFile").onchange = e=>{
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      try{
+        const parsed = JSON.parse(reader.result);
+        if(parsed.exercises && parsed.workouts){
+          DB = parsed; saveDB(); toast("Imported"); render();
+        } else { toast("Invalid backup file"); }
+      }catch(err){ toast("Could not read file"); }
+    };
+    reader.readAsText(file);
+  };
+  document.getElementById("wipeBtn").onclick = ()=>{
+    if(confirm("This deletes all workouts, exercises, and body weight logs on this device. Continue?")){
+      DB = {exercises: DEFAULT_EXERCISES.slice(), workouts:[], bodyweight:[]};
+      saveDB(); toast("All data erased"); render();
+    }
+  };
+}
+
+/* ============ INIT ============ */
+setTab("home");
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
