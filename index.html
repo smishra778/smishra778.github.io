@@ -156,10 +156,10 @@ label{font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:var
 .tabbar button{
   flex:1; background:none; border:none; color:var(--ink-faint);
   display:flex; flex-direction:column; align-items:center; gap:3px;
-  padding:10px 4px 8px; font-size:10px; text-transform:uppercase; letter-spacing:.06em;
-  cursor:pointer; font-family:inherit;
+  padding:9px 2px 7px; font-size:9px; text-transform:uppercase; letter-spacing:.03em;
+  cursor:pointer; font-family:inherit; white-space:nowrap;
 }
-.tabbar button .ic{font-size:19px;}
+.tabbar button .ic{font-size:17px;}
 .tabbar button.active{color:var(--ember);}
 
 /* ---------- exercise picker ---------- */
@@ -208,6 +208,23 @@ canvas{width:100%; display:block;}
 .pr-banner b{color:var(--ember);}
 
 textarea{width:100%; background:var(--bg-raised); border:1px solid var(--line); color:var(--ink); border-radius:10px; padding:11px; font-family:inherit; font-size:13px;}
+
+/* ---------- diet ---------- */
+.meal-card{background:var(--bg-card); border:1px solid var(--line); border-radius:var(--radius); padding:14px; margin-bottom:12px;}
+.meal-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;}
+.meal-head .mname{font-weight:800; font-size:14px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-dim);}
+.meal-head .mkcal{font-size:12px; color:var(--ink-faint);}
+.food-row{display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px;}
+.food-row:last-of-type{border-bottom:none;}
+.food-row .fname{font-weight:600;}
+.food-row .fmeta{font-size:11px; color:var(--ink-faint);}
+.macro-bar{height:6px; border-radius:4px; background:var(--bg-raised); overflow:hidden; margin-top:6px;}
+.macro-bar > div{height:100%; border-radius:4px;}
+.date-nav{display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;}
+.date-nav button{background:var(--bg-card); border:1px solid var(--line); color:var(--ink); border-radius:8px; width:36px; height:36px; font-size:15px;}
+.date-nav .dlabel{font-weight:800; font-size:15px;}
+.cal-ring{position:relative; width:120px; height:120px; margin:6px auto 14px;}
+
 </style>
 </head>
 <body>
@@ -222,9 +239,10 @@ textarea{width:100%; background:var(--bg-raised); border:1px solid var(--line); 
   <div class="view" id="view"></div>
   <div class="tabbar" id="tabbar">
     <button data-tab="home"><span class="ic">⌂</span>Home</button>
-    <button data-tab="log"><span class="ic">✚</span>Log</button>
+    <button data-tab="log"><span class="ic">✚</span>Train</button>
+    <button data-tab="diet"><span class="ic">🍽</span>Diet</button>
     <button data-tab="history"><span class="ic">☰</span>History</button>
-    <button data-tab="progress"><span class="ic">📈</span>Progress</button>
+    <button data-tab="progress"><span class="ic">📈</span>Trends</button>
     <button data-tab="settings"><span class="ic">⚙</span>More</button>
   </div>
 </div>
@@ -251,12 +269,182 @@ const DEFAULT_EXERCISES = [
   {id:"hanging-leg-raise",name:"Hanging Leg Raise",cat:"Core"},
 ];
 
+/* Nutrition values are typical/average estimates per common serving size —
+   meant for everyday tracking, not medical or clinical precision. */
+const DEFAULT_FOODS = [
+  // Indian - breads & rice
+  {id:"roti",name:"Roti / Chapati",cat:"Indian Breads & Rice",kcal:90,p:3,c:18,f:1,serving:"1 piece (40g)"},
+  {id:"naan",name:"Naan",cat:"Indian Breads & Rice",kcal:260,p:8,c:45,f:5,serving:"1 piece (90g)"},
+  {id:"paratha-plain",name:"Paratha (plain)",cat:"Indian Breads & Rice",kcal:260,p:6,c:36,f:10,serving:"1 piece (100g)"},
+  {id:"paratha-aloo",name:"Aloo Paratha",cat:"Indian Breads & Rice",kcal:320,p:7,c:45,f:12,serving:"1 piece (150g)"},
+  {id:"rice-plain",name:"Steamed Rice",cat:"Indian Breads & Rice",kcal:200,p:4,c:45,f:0.5,serving:"1 cup (150g)"},
+  {id:"jeera-rice",name:"Jeera Rice",cat:"Indian Breads & Rice",kcal:230,p:4,c:42,f:5,serving:"1 cup (150g)"},
+  {id:"biryani-veg",name:"Veg Biryani",cat:"Indian Breads & Rice",kcal:400,p:8,c:60,f:14,serving:"1 plate (250g)"},
+  {id:"biryani-chicken",name:"Chicken Biryani",cat:"Indian Breads & Rice",kcal:550,p:25,c:60,f:20,serving:"1 plate (300g)"},
+  {id:"pulao",name:"Veg Pulao",cat:"Indian Breads & Rice",kcal:300,p:6,c:50,f:8,serving:"1 cup (200g)"},
+  {id:"khichdi",name:"Khichdi",cat:"Indian Breads & Rice",kcal:280,p:10,c:45,f:6,serving:"1 bowl (250g)"},
+  // Indian - curries & dal
+  {id:"dal-tadka",name:"Dal Tadka",cat:"Indian Curries & Dal",kcal:180,p:9,c:25,f:5,serving:"1 bowl (200g)"},
+  {id:"rajma",name:"Rajma",cat:"Indian Curries & Dal",kcal:220,p:10,c:32,f:5,serving:"1 bowl (200g)"},
+  {id:"chole",name:"Chole",cat:"Indian Curries & Dal",kcal:260,p:10,c:35,f:8,serving:"1 bowl (200g)"},
+  {id:"chana-masala",name:"Chana Masala",cat:"Indian Curries & Dal",kcal:260,p:10,c:35,f:8,serving:"1 bowl (200g)"},
+  {id:"paneer-butter-masala",name:"Paneer Butter Masala",cat:"Indian Curries & Dal",kcal:380,p:14,c:15,f:28,serving:"1 bowl (200g)"},
+  {id:"palak-paneer",name:"Palak Paneer",cat:"Indian Curries & Dal",kcal:300,p:14,c:10,f:22,serving:"1 bowl (200g)"},
+  {id:"malai-kofta",name:"Malai Kofta",cat:"Indian Curries & Dal",kcal:400,p:10,c:25,f:28,serving:"1 bowl (200g)"},
+  {id:"butter-chicken",name:"Butter Chicken",cat:"Indian Curries & Dal",kcal:450,p:28,c:12,f:30,serving:"1 bowl (250g)"},
+  {id:"chicken-curry",name:"Chicken Curry",cat:"Indian Curries & Dal",kcal:350,p:28,c:10,f:20,serving:"1 bowl (250g)"},
+  {id:"egg-curry",name:"Egg Curry",cat:"Indian Curries & Dal",kcal:280,p:16,c:10,f:18,serving:"2 eggs (200g)"},
+  {id:"fish-curry",name:"Fish Curry",cat:"Indian Curries & Dal",kcal:300,p:25,c:8,f:18,serving:"1 bowl (250g)"},
+  {id:"mutton-curry",name:"Mutton Curry",cat:"Indian Curries & Dal",kcal:350,p:25,c:8,f:22,serving:"1 bowl (200g)"},
+  {id:"aloo-gobi",name:"Aloo Gobi",cat:"Indian Curries & Dal",kcal:180,p:4,c:25,f:7,serving:"1 bowl (200g)"},
+  {id:"bhindi-masala",name:"Bhindi Masala",cat:"Indian Curries & Dal",kcal:160,p:4,c:18,f:8,serving:"1 bowl (200g)"},
+  {id:"baingan-bharta",name:"Baingan Bharta",cat:"Indian Curries & Dal",kcal:150,p:3,c:15,f:8,serving:"1 bowl (200g)"},
+  {id:"kadhi",name:"Kadhi",cat:"Indian Curries & Dal",kcal:150,p:6,c:15,f:7,serving:"1 bowl (200g)"},
+  {id:"tandoori-chicken",name:"Tandoori Chicken",cat:"Indian Curries & Dal",kcal:300,p:35,c:4,f:15,serving:"2 pieces (200g)"},
+  {id:"chicken-tikka",name:"Chicken Tikka",cat:"Indian Curries & Dal",kcal:250,p:30,c:4,f:12,serving:"1 plate (150g)"},
+  // Indian - breakfast
+  {id:"idli",name:"Idli",cat:"Indian Breakfast",kcal:120,p:4,c:24,f:1,serving:"2 pieces (80g)"},
+  {id:"dosa-plain",name:"Plain Dosa",cat:"Indian Breakfast",kcal:170,p:4,c:30,f:4,serving:"1 piece (100g)"},
+  {id:"dosa-masala",name:"Masala Dosa",cat:"Indian Breakfast",kcal:300,p:6,c:45,f:10,serving:"1 piece (180g)"},
+  {id:"sambar",name:"Sambar",cat:"Indian Breakfast",kcal:100,p:5,c:15,f:2,serving:"1 bowl (150g)"},
+  {id:"vada",name:"Medu Vada",cat:"Indian Breakfast",kcal:200,p:6,c:20,f:11,serving:"2 pieces"},
+  {id:"upma",name:"Upma",cat:"Indian Breakfast",kcal:250,p:6,c:40,f:7,serving:"1 bowl (200g)"},
+  {id:"poha",name:"Poha",cat:"Indian Breakfast",kcal:250,p:5,c:45,f:6,serving:"1 bowl (200g)"},
+  {id:"besan-chilla",name:"Besan Chilla",cat:"Indian Breakfast",kcal:220,p:10,c:20,f:10,serving:"2 pieces"},
+  // Indian - snacks
+  {id:"samosa",name:"Samosa",cat:"Indian Snacks",kcal:260,p:4,c:24,f:17,serving:"1 piece (60g)"},
+  {id:"pakora",name:"Pakora",cat:"Indian Snacks",kcal:250,p:5,c:20,f:17,serving:"100g"},
+  {id:"dhokla",name:"Dhokla",cat:"Indian Snacks",kcal:160,p:6,c:25,f:4,serving:"100g"},
+  {id:"vada-pav",name:"Vada Pav",cat:"Indian Snacks",kcal:300,p:7,c:40,f:12,serving:"1 piece (150g)"},
+  {id:"pav-bhaji",name:"Pav Bhaji",cat:"Indian Snacks",kcal:450,p:10,c:60,f:18,serving:"1 plate (300g)"},
+  {id:"papad",name:"Roasted Papad",cat:"Indian Snacks",kcal:35,p:2,c:6,f:0.5,serving:"1 piece"},
+  // Indian - sweets & beverages
+  {id:"gulab-jamun",name:"Gulab Jamun",cat:"Indian Sweets & Drinks",kcal:150,p:2,c:20,f:7,serving:"1 piece (40g)"},
+  {id:"jalebi",name:"Jalebi",cat:"Indian Sweets & Drinks",kcal:180,p:1,c:30,f:7,serving:"50g"},
+  {id:"kheer",name:"Kheer",cat:"Indian Sweets & Drinks",kcal:200,p:5,c:30,f:7,serving:"1 bowl (150g)"},
+  {id:"ladoo",name:"Besan Ladoo",cat:"Indian Sweets & Drinks",kcal:130,p:2,c:18,f:6,serving:"1 piece (30g)"},
+  {id:"chai",name:"Masala Chai",cat:"Indian Sweets & Drinks",kcal:90,p:2,c:12,f:3,serving:"1 cup (150ml)"},
+  {id:"lassi-sweet",name:"Sweet Lassi",cat:"Indian Sweets & Drinks",kcal:220,p:6,c:30,f:8,serving:"1 glass (250ml)"},
+  {id:"buttermilk",name:"Buttermilk / Chaas",cat:"Indian Sweets & Drinks",kcal:40,p:2,c:4,f:1,serving:"1 glass (250ml)"},
+  {id:"curd-plain",name:"Curd (plain)",cat:"Indian Sweets & Drinks",kcal:60,p:3,c:4,f:3,serving:"100g"},
+  {id:"raita",name:"Raita",cat:"Indian Sweets & Drinks",kcal:70,p:3,c:6,f:4,serving:"100g"},
+  // Fruits
+  {id:"banana",name:"Banana",cat:"Fruits",kcal:105,p:1,c:27,f:0.3,serving:"1 medium (120g)"},
+  {id:"apple",name:"Apple",cat:"Fruits",kcal:95,p:0.5,c:25,f:0.3,serving:"1 medium (180g)"},
+  {id:"orange",name:"Orange",cat:"Fruits",kcal:62,p:1,c:15,f:0.2,serving:"1 medium (130g)"},
+  {id:"mango",name:"Mango",cat:"Fruits",kcal:100,p:1,c:25,f:0.5,serving:"1 cup sliced (165g)"},
+  {id:"grapes",name:"Grapes",cat:"Fruits",kcal:100,p:1,c:27,f:0.2,serving:"1 cup (150g)"},
+  {id:"watermelon",name:"Watermelon",cat:"Fruits",kcal:45,p:1,c:11,f:0.2,serving:"1 cup (150g)"},
+  {id:"pineapple",name:"Pineapple",cat:"Fruits",kcal:82,p:1,c:22,f:0.2,serving:"1 cup (165g)"},
+  {id:"papaya",name:"Papaya",cat:"Fruits",kcal:62,p:1,c:16,f:0.2,serving:"1 cup (145g)"},
+  {id:"pomegranate",name:"Pomegranate",cat:"Fruits",kcal:144,p:3,c:33,f:2,serving:"1 cup seeds (174g)"},
+  // Vegetables
+  {id:"spinach-cooked",name:"Spinach (cooked)",cat:"Vegetables",kcal:40,p:3,c:4,f:0.5,serving:"100g"},
+  {id:"broccoli-cooked",name:"Broccoli (cooked)",cat:"Vegetables",kcal:55,p:4,c:11,f:0.5,serving:"100g"},
+  {id:"carrot-raw",name:"Carrot",cat:"Vegetables",kcal:41,p:1,c:10,f:0.2,serving:"100g"},
+  {id:"cucumber",name:"Cucumber",cat:"Vegetables",kcal:15,p:0.5,c:4,f:0.1,serving:"100g"},
+  {id:"tomato",name:"Tomato",cat:"Vegetables",kcal:18,p:1,c:4,f:0.2,serving:"100g"},
+  {id:"potato-boiled",name:"Potato (boiled)",cat:"Vegetables",kcal:130,p:3,c:30,f:0.2,serving:"150g"},
+  {id:"sweet-potato",name:"Sweet Potato (boiled)",cat:"Vegetables",kcal:130,p:2,c:30,f:0.2,serving:"150g"},
+  {id:"sweetcorn",name:"Sweetcorn",cat:"Vegetables",kcal:96,p:3,c:21,f:1.5,serving:"100g"},
+  // Dairy & eggs
+  {id:"boiled-egg",name:"Boiled Egg",cat:"Dairy & Eggs",kcal:78,p:6,c:0.6,f:5,serving:"1 large (50g)"},
+  {id:"omelette-2egg",name:"Omelette (2 eggs)",cat:"Dairy & Eggs",kcal:180,p:13,c:2,f:14,serving:"2 eggs"},
+  {id:"milk-whole",name:"Milk (full-fat)",cat:"Dairy & Eggs",kcal:150,p:8,c:12,f:8,serving:"1 cup (250ml)"},
+  {id:"milk-toned",name:"Milk (toned)",cat:"Dairy & Eggs",kcal:110,p:7,c:10,f:4,serving:"1 cup (250ml)"},
+  {id:"greek-yogurt",name:"Greek Yogurt",cat:"Dairy & Eggs",kcal:100,p:17,c:6,f:0.5,serving:"150g"},
+  {id:"paneer-raw",name:"Paneer",cat:"Dairy & Eggs",kcal:265,p:18,c:4,f:20,serving:"100g"},
+  {id:"cheese-slice",name:"Cheese Slice",cat:"Dairy & Eggs",kcal:70,p:4,c:1,f:6,serving:"1 slice (20g)"},
+  {id:"butter",name:"Butter",cat:"Dairy & Eggs",kcal:100,p:0.1,c:0,f:11,serving:"1 tbsp (14g)"},
+  {id:"ghee",name:"Ghee",cat:"Dairy & Eggs",kcal:120,p:0,c:0,f:14,serving:"1 tbsp (14g)"},
+  // Proteins & meat
+  {id:"chicken-breast",name:"Chicken Breast (grilled)",cat:"Proteins & Meat",kcal:165,p:31,c:0,f:4,serving:"100g"},
+  {id:"chicken-thigh",name:"Chicken Thigh",cat:"Proteins & Meat",kcal:210,p:26,c:0,f:11,serving:"100g"},
+  {id:"salmon",name:"Salmon",cat:"Proteins & Meat",kcal:208,p:20,c:0,f:13,serving:"100g"},
+  {id:"fish-grilled",name:"Fish (grilled, generic)",cat:"Proteins & Meat",kcal:150,p:25,c:0,f:5,serving:"100g"},
+  {id:"shrimp",name:"Shrimp / Prawns",cat:"Proteins & Meat",kcal:99,p:24,c:0.2,f:0.3,serving:"100g"},
+  {id:"tofu",name:"Tofu",cat:"Proteins & Meat",kcal:76,p:8,c:2,f:4,serving:"100g"},
+  {id:"whey-protein",name:"Whey Protein (1 scoop)",cat:"Proteins & Meat",kcal:120,p:24,c:3,f:1.5,serving:"1 scoop (30g)"},
+  {id:"lentils-cooked",name:"Lentils (cooked)",cat:"Proteins & Meat",kcal:230,p:18,c:40,f:1,serving:"1 cup (200g)"},
+  {id:"chickpeas-cooked",name:"Chickpeas (cooked)",cat:"Proteins & Meat",kcal:270,p:15,c:45,f:4,serving:"1 cup (165g)"},
+  {id:"kidney-beans",name:"Kidney Beans (cooked)",cat:"Proteins & Meat",kcal:225,p:15,c:40,f:1,serving:"1 cup (177g)"},
+  // Grains & cereals
+  {id:"oats-cooked",name:"Oats (cooked)",cat:"Grains & Cereals",kcal:150,p:5,c:27,f:3,serving:"1 cup (240g)"},
+  {id:"cornflakes",name:"Cornflakes with Milk",cat:"Grains & Cereals",kcal:190,p:6,c:32,f:4,serving:"1 cup (30g + milk)"},
+  {id:"brown-rice",name:"Brown Rice (cooked)",cat:"Grains & Cereals",kcal:215,p:5,c:45,f:2,serving:"1 cup (195g)"},
+  {id:"quinoa",name:"Quinoa (cooked)",cat:"Grains & Cereals",kcal:220,p:8,c:39,f:4,serving:"1 cup (185g)"},
+  {id:"bread-white",name:"White Bread",cat:"Grains & Cereals",kcal:80,p:3,c:15,f:1,serving:"1 slice (30g)"},
+  {id:"bread-wheat",name:"Whole Wheat Bread",cat:"Grains & Cereals",kcal:75,p:3,c:13,f:1,serving:"1 slice (30g)"},
+  {id:"pasta-cooked",name:"Pasta (cooked, plain)",cat:"Grains & Cereals",kcal:220,p:8,c:43,f:1.3,serving:"1 cup (140g)"},
+  {id:"muesli",name:"Muesli",cat:"Grains & Cereals",kcal:190,p:5,c:35,f:3,serving:"50g"},
+  // Nuts & seeds
+  {id:"almonds",name:"Almonds",cat:"Nuts & Seeds",kcal:70,p:2.5,c:2.5,f:6,serving:"10 pieces (12g)"},
+  {id:"peanuts",name:"Peanuts",cat:"Nuts & Seeds",kcal:170,p:7,c:5,f:14,serving:"30g"},
+  {id:"peanut-butter",name:"Peanut Butter",cat:"Nuts & Seeds",kcal:95,p:4,c:3,f:8,serving:"1 tbsp (16g)"},
+  {id:"cashews",name:"Cashews",cat:"Nuts & Seeds",kcal:85,p:3,c:5,f:7,serving:"10 pieces (15g)"},
+  {id:"walnuts",name:"Walnuts",cat:"Nuts & Seeds",kcal:92,p:2,c:2,f:9,serving:"5 halves (14g)"},
+  {id:"mixed-nuts",name:"Mixed Nuts",cat:"Nuts & Seeds",kcal:175,p:5,c:6,f:15,serving:"30g"},
+  // Fast food
+  {id:"pizza-slice",name:"Cheese Pizza (slice)",cat:"Fast Food",kcal:270,p:11,c:33,f:10,serving:"1 slice (100g)"},
+  {id:"burger-chicken",name:"Chicken Burger",cat:"Fast Food",kcal:450,p:22,c:40,f:22,serving:"1 (200g)"},
+  {id:"burger-veg",name:"Veg Burger",cat:"Fast Food",kcal:380,p:10,c:45,f:17,serving:"1 (180g)"},
+  {id:"french-fries",name:"French Fries",cat:"Fast Food",kcal:340,p:4,c:44,f:16,serving:"1 medium (115g)"},
+  {id:"sandwich-veg",name:"Veg Sandwich",cat:"Fast Food",kcal:280,p:8,c:40,f:9,serving:"1 (150g)"},
+  {id:"sandwich-chicken",name:"Chicken Sandwich",cat:"Fast Food",kcal:350,p:20,c:35,f:13,serving:"1 (180g)"},
+  {id:"hot-dog",name:"Hot Dog",cat:"Fast Food",kcal:290,p:10,c:22,f:18,serving:"1 (100g)"},
+  // International meals
+  {id:"fried-rice-veg",name:"Veg Fried Rice",cat:"International Meals",kcal:400,p:8,c:60,f:14,serving:"1 plate (250g)"},
+  {id:"noodles-chowmein",name:"Chow Mein / Noodles",cat:"International Meals",kcal:420,p:10,c:55,f:16,serving:"1 plate (250g)"},
+  {id:"sushi-roll",name:"Sushi Roll",cat:"International Meals",kcal:300,p:10,c:50,f:6,serving:"8 pieces (200g)"},
+  {id:"tacos-beef",name:"Beef Tacos",cat:"International Meals",kcal:340,p:16,c:30,f:17,serving:"2 pieces (170g)"},
+  {id:"burrito-chicken",name:"Chicken Burrito",cat:"International Meals",kcal:500,p:25,c:55,f:18,serving:"1 (250g)"},
+  {id:"ramen",name:"Ramen",cat:"International Meals",kcal:450,p:18,c:55,f:16,serving:"1 bowl (400g)"},
+  {id:"pho",name:"Pho",cat:"International Meals",kcal:350,p:20,c:45,f:8,serving:"1 bowl (400g)"},
+  {id:"falafel",name:"Falafel",cat:"International Meals",kcal:220,p:8,c:20,f:12,serving:"4 pieces (80g)"},
+  {id:"hummus",name:"Hummus",cat:"International Meals",kcal:70,p:2,c:6,f:5,serving:"2 tbsp (30g)"},
+  {id:"pita-bread",name:"Pita Bread",cat:"International Meals",kcal:165,p:5,c:33,f:1,serving:"1 (60g)"},
+  {id:"shawarma-chicken",name:"Chicken Shawarma Wrap",cat:"International Meals",kcal:500,p:28,c:45,f:22,serving:"1 wrap (250g)"},
+  {id:"caesar-salad",name:"Caesar Salad",cat:"International Meals",kcal:300,p:10,c:12,f:24,serving:"1 bowl (200g)"},
+  {id:"greek-salad",name:"Greek Salad",cat:"International Meals",kcal:220,p:6,c:12,f:16,serving:"1 bowl (200g)"},
+  {id:"steak-beef",name:"Beef Steak",cat:"International Meals",kcal:350,p:35,c:0,f:23,serving:"150g"},
+  {id:"mashed-potato",name:"Mashed Potato",cat:"International Meals",kcal:180,p:3,c:28,f:6,serving:"150g"},
+  // Beverages
+  {id:"black-coffee",name:"Black Coffee",cat:"Beverages",kcal:5,p:0,c:1,f:0,serving:"1 cup"},
+  {id:"coffee-milk",name:"Coffee with Milk",cat:"Beverages",kcal:60,p:2,c:6,f:3,serving:"1 cup"},
+  {id:"soda-cola",name:"Cola / Soda",cat:"Beverages",kcal:140,p:0,c:39,f:0,serving:"1 can (330ml)"},
+  {id:"orange-juice",name:"Orange Juice",cat:"Beverages",kcal:110,p:2,c:26,f:0.5,serving:"1 glass (250ml)"},
+  {id:"beer",name:"Beer",cat:"Beverages",kcal:150,p:1,c:13,f:0,serving:"1 can (330ml)"},
+  {id:"wine-red",name:"Red Wine",cat:"Beverages",kcal:125,p:0.1,c:4,f:0,serving:"1 glass (150ml)"},
+  {id:"protein-shake",name:"Protein Shake",cat:"Beverages",kcal:200,p:25,c:15,f:4,serving:"1 shake (300ml)"},
+  {id:"coconut-water",name:"Coconut Water",cat:"Beverages",kcal:45,p:0.5,c:9,f:0.5,serving:"1 glass (240ml)"},
+  // Snacks & desserts
+  {id:"potato-chips",name:"Potato Chips",cat:"Snacks & Desserts",kcal:160,p:2,c:15,f:10,serving:"30g"},
+  {id:"popcorn",name:"Popcorn (plain)",cat:"Snacks & Desserts",kcal:30,p:1,c:6,f:0.3,serving:"1 cup (8g)"},
+  {id:"chocolate-bar",name:"Chocolate Bar",cat:"Snacks & Desserts",kcal:230,p:3,c:26,f:13,serving:"1 bar (45g)"},
+  {id:"dark-chocolate",name:"Dark Chocolate",cat:"Snacks & Desserts",kcal:110,p:1,c:10,f:8,serving:"20g"},
+  {id:"ice-cream",name:"Ice Cream",cat:"Snacks & Desserts",kcal:140,p:2,c:17,f:7,serving:"1 scoop (65g)"},
+  {id:"cookies",name:"Cookies",cat:"Snacks & Desserts",kcal:150,p:2,c:20,f:7,serving:"2 pieces (30g)"},
+  {id:"granola-bar",name:"Granola Bar",cat:"Snacks & Desserts",kcal:140,p:3,c:20,f:5,serving:"1 bar (35g)"},
+  {id:"doughnut",name:"Doughnut",cat:"Snacks & Desserts",kcal:250,p:3,c:30,f:13,serving:"1 (60g)"},
+];
+
+function normalizeDB(db){
+  if(!db.exercises) db.exercises = DEFAULT_EXERCISES.slice();
+  if(!db.workouts) db.workouts = [];
+  if(!db.bodyweight) db.bodyweight = [];
+  if(!db.foods) db.foods = DEFAULT_FOODS.slice();
+  if(!db.foodLogs) db.foodLogs = [];
+  if(!db.calorieGoal) db.calorieGoal = 2000;
+  if(!db.splitTemplates) db.splitTemplates = [];
+  return db;
+}
+
 function loadDB(){
   try{
     const raw = localStorage.getItem(DB_KEY);
-    if(raw) return JSON.parse(raw);
+    if(raw) return normalizeDB(JSON.parse(raw));
   }catch(e){}
-  return {exercises: DEFAULT_EXERCISES.slice(), workouts: [], bodyweight: []};
+  return {exercises: DEFAULT_EXERCISES.slice(), workouts: [], bodyweight: [], foods: DEFAULT_FOODS.slice(), foodLogs: [], calorieGoal: 2000, splitTemplates: []};
 }
 function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
 let DB = loadDB();
@@ -295,6 +483,26 @@ function allSetsFor(exId){
   return out.sort((a,b)=> new Date(a.date)-new Date(b.date));
 }
 function estOneRM(w,r){ if(!r||!w) return 0; return r===1? w : w*(1+r/30); }
+
+/* ---- nutrition helpers ---- */
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function foodById(id){ return DB.foods.find(f=>f.id===id); }
+function logsForDate(date){ return DB.foodLogs.filter(l=> l.date===date); }
+function dayTotals(date){
+  const logs = logsForDate(date);
+  return logs.reduce((t,l)=>({
+    kcal: t.kcal + l.kcal, p: t.p + l.p, c: t.c + l.c, f: t.f + l.f
+  }), {kcal:0,p:0,c:0,f:0});
+}
+function calorieHistory(days){
+  const out = [];
+  for(let i=days-1;i>=0;i--){
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const iso = d.toISOString().slice(0,10);
+    out.push({date: iso, kcal: Math.round(dayTotals(iso).kcal)});
+  }
+  return out;
+}
 
 /* ---- training-pattern based suggestion ---- */
 function categoryStats(){
@@ -360,6 +568,291 @@ function suggestWorkout(){
   return buildSuggestion(best);
 }
 
+/* ============ IMPORT SPLIT (photo / PDF / docx) ============ */
+const CDN = {
+  tesseract: "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js",
+  pdfjs: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+  pdfjsWorker: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
+  mammoth: "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js",
+};
+function loadScript(src){
+  return new Promise((resolve,reject)=>{
+    if(document.querySelector(`script[src="${src}"]`)){ resolve(); return; }
+    const s = document.createElement("script");
+    s.src = src; s.onload = ()=>resolve(); s.onerror = ()=>reject(new Error("Couldn't load a required library — check your internet connection."));
+    document.head.appendChild(s);
+  });
+}
+async function ocrImage(file, onProgress){
+  await loadScript(CDN.tesseract);
+  const { data: { text } } = await Tesseract.recognize(file, "eng", {
+    logger: m=>{ if(m.status==="recognizing text" && onProgress) onProgress(Math.round(m.progress*100)); }
+  });
+  return text;
+}
+async function extractPdfText(buf, onProgress){
+  await loadScript(CDN.pdfjs);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfjsWorker;
+  const pdf = await pdfjsLib.getDocument({data: buf}).promise;
+  let text = "";
+  for(let i=1;i<=pdf.numPages;i++){
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    text += content.items.map(it=>it.str).join(" ") + "\n";
+    if(onProgress) onProgress(Math.round((i/pdf.numPages)*50));
+  }
+  if(text.trim().length < 40){
+    await loadScript(CDN.tesseract);
+    let ocrText = "";
+    const maxPages = Math.min(pdf.numPages, 3);
+    for(let i=1;i<=maxPages;i++){
+      const page = await pdf.getPage(i);
+      const viewport = page.getViewport({scale:2});
+      const canvas = document.createElement("canvas");
+      canvas.width = viewport.width; canvas.height = viewport.height;
+      await page.render({canvasContext: canvas.getContext("2d"), viewport}).promise;
+      const { data:{text:t} } = await Tesseract.recognize(canvas.toDataURL("image/png"), "eng", {
+        logger: m=>{ if(m.status==="recognizing text" && onProgress) onProgress(50+Math.round((i/maxPages)*50*m.progress)); }
+      });
+      ocrText += t + "\n";
+    }
+    return ocrText;
+  }
+  return text;
+}
+async function extractDocxText(buf){
+  await loadScript(CDN.mammoth);
+  const result = await mammoth.extractRawText({arrayBuffer: buf});
+  return result.value;
+}
+
+function guessCategory(name){
+  const n = name.toLowerCase();
+  if(/bench|chest|press|shoulder|tricep|push|overhead|dip|fly/.test(n)) return "Push";
+  if(/row|pull|lat|curl|back|bicep|chin/.test(n)) return "Pull";
+  if(/squat|leg|lunge|calf|deadlift|hamstring|quad|glute/.test(n)) return "Legs";
+  if(/plank|crunch|core|\babs?\b|sit.?up|russian/.test(n)) return "Core";
+  return "Other";
+}
+const DAY_HEADER_RE = /^(day\s*\d+|monday|tuesday|wednesday|thursday|friday|saturday|sunday|push\s*day?|pull\s*day?|leg\s*day?|upper\s*(body)?|lower\s*(body)?|chest(\s*(&|and)?\s*tri(ceps)?)?|back(\s*(&|and)?\s*bi(ceps)?)?|shoulders?|arms?|full\s*body|rest\s*day|cardio)\s*[:\-–]?\s*$|^(day\s*\d+|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b.*/i;
+const EXERCISE_LINE_RE = /^[\-\*•\d.\)\s]*([a-zA-Z][a-zA-Z\s\-\/]{2,40}?)[\s:,\-–]+(\d+)\s*(?:sets?)?\s*(?:[x×]|of)\s*(\d+)(?:\s*[-–to]+\s*(\d+))?\s*(?:reps?)?(?:[\s,]*(?:@|x|×|at)?\s*(\d+(?:\.\d+)?)\s*(kgs?|kilograms?|lbs?|pounds?)?)?/i;
+
+function parseWorkoutText(text){
+  // multi-column layouts (common in poster-style split infographics) often get OCR'd
+  // with several day headers run together on one line — force each onto its own line first.
+  text = text.replace(/\b(day\s*\d+)/gi, "\n$1");
+  const lines = text.split(/\n+/).map(l=>l.trim()).filter(Boolean);
+  const sessions = [];
+  let current = null;
+  lines.forEach(line=>{
+    if(line.length > 45 && !EXERCISE_LINE_RE.test(line)) return; // skip long noise lines
+    const exMatch = line.match(EXERCISE_LINE_RE);
+    const looksLikeHeader = DAY_HEADER_RE.test(line) && line.length < 35;
+    if(looksLikeHeader && (!exMatch || line.length < 25)){
+      current = {name: line.replace(/[:\-–]+$/,"").trim().slice(0,40), exercises: []};
+      sessions.push(current);
+      return;
+    }
+    if(exMatch){
+      if(!current){ current = {name:"Imported Workout", exercises: []}; sessions.push(current); }
+      const name = exMatch[1].trim().replace(/\s{2,}/g," ");
+      if(name.length < 2 || /^\d+$/.test(name)) return;
+      const sets = parseInt(exMatch[2])||3;
+      const repsHigh = exMatch[4]? parseInt(exMatch[4]) : (parseInt(exMatch[3])||8);
+      const weight = exMatch[5]? parseFloat(exMatch[5]) : 0;
+      current.exercises.push({name, sets, reps: repsHigh, weight});
+    }
+  });
+  return sessions.filter(s=>s.exercises.length);
+}
+function resolveOrCreateExercise(name){
+  const norm = name.trim().toLowerCase();
+  const existing = DB.exercises.find(e=> e.name.trim().toLowerCase()===norm);
+  if(existing) return existing.id;
+  const id = name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/(^-|-$)/g,"")+"-"+uid().slice(0,4);
+  DB.exercises.push({id, name: name.trim(), cat: guessCategory(name)});
+  return id;
+}
+
+function openImportSplit(){
+  const overlay = document.createElement("div");
+  overlay.className = "overlay";
+  overlay.innerHTML = `
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <h2 style="margin-bottom:8px;">Import Workout Split</h2>
+      <div style="font-size:12px; color:var(--ink-faint); margin-bottom:16px;">Photo, PDF, or Word doc of your plan — IRONLOG reads the exercises, sets, reps and weights, then lets you review before saving. Needs an internet connection for this step.</div>
+      <button class="btn primary block" id="camBtn" style="margin-bottom:10px;">📷 Take Photo</button>
+      <button class="btn block" id="imgBtn" style="margin-bottom:10px;">🖼 Choose Image</button>
+      <button class="btn block" id="docBtn" style="margin-bottom:10px;">📄 Upload PDF / Word (.docx)</button>
+      <button class="btn ghost block" id="pasteBtn" style="margin-bottom:10px;">✍️ Paste / Type Text</button>
+      <div style="font-size:11px; color:var(--ink-faint); margin-bottom:10px;">Tip: multi-column poster layouts (side-by-side days) confuse photo scanning. For those, pasting the text — or a photo of just one day at a time — reads much more reliably.</div>
+      <input type="file" id="camInput" accept="image/*" capture="environment" style="display:none;">
+      <input type="file" id="imgInput" accept="image/*" style="display:none;">
+      <input type="file" id="docInput" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;">
+      <button class="btn ghost block" id="cancelImportBtn" style="margin-top:6px;">Cancel</button>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e=>{ if(e.target===overlay) overlay.remove(); };
+  document.getElementById("cancelImportBtn").onclick = ()=> overlay.remove();
+  document.getElementById("camBtn").onclick = ()=> document.getElementById("camInput").click();
+  document.getElementById("imgBtn").onclick = ()=> document.getElementById("imgInput").click();
+  document.getElementById("docBtn").onclick = ()=> document.getElementById("docInput").click();
+  document.getElementById("pasteBtn").onclick = ()=>{ overlay.remove(); openPasteText(); };
+  ["camInput","imgInput","docInput"].forEach(id=>{
+    document.getElementById(id).onchange = e=> handleImportFile(e.target.files[0], overlay);
+  });
+}
+function openPasteText(){
+  const overlay = document.createElement("div");
+  overlay.className = "overlay";
+  overlay.innerHTML = `
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <h2 style="margin-bottom:8px;">Paste Your Split</h2>
+      <div style="font-size:12px; color:var(--ink-faint); margin-bottom:12px;">One exercise per line, e.g. <span class="mono">Bench Press 4x8</span>. Start a day with a line like <span class="mono">Day 1: Push</span>.</div>
+      <textarea id="pasteArea" rows="14" placeholder="Day 1: Push
+Bench Press 4x8
+Overhead Press 3x10 30kg
+..."></textarea>
+      <button class="btn primary block" id="parsePasteBtn" style="margin-top:12px;">Parse &amp; Review</button>
+      <button class="btn ghost block" id="cancelPasteBtn" style="margin-top:8px;">Cancel</button>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e=>{ if(e.target===overlay) overlay.remove(); };
+  document.getElementById("cancelPasteBtn").onclick = ()=> overlay.remove();
+  document.getElementById("parsePasteBtn").onclick = ()=>{
+    const text = document.getElementById("pasteArea").value;
+    overlay.remove();
+    const sessions = parseWorkoutText(text);
+    if(!sessions.length) showImportFailure(text);
+    else showImportReview(sessions);
+  };
+}
+async function handleImportFile(file, pickerOverlay){
+  if(!file) return;
+  pickerOverlay.remove();
+  const progressOverlay = document.createElement("div");
+  progressOverlay.className = "overlay";
+  progressOverlay.innerHTML = `
+    <div class="sheet" style="text-align:center; padding-top:44px; padding-bottom:44px;">
+      <div style="font-size:34px; margin-bottom:14px;">🔍</div>
+      <div id="importStatus" style="font-weight:700; margin-bottom:10px;">Reading your workout...</div>
+      <div class="macro-bar" style="max-width:220px; margin:0 auto;"><div id="importProgressBar" style="width:4%; background:var(--ember);"></div></div>
+      <div style="font-size:11px; color:var(--ink-faint); margin-top:12px;">This can take up to a minute for photos.</div>
+    </div>`;
+  document.body.appendChild(progressOverlay);
+  const setStatus = (msg, pct)=>{
+    const s = document.getElementById("importStatus"); if(s) s.textContent = msg;
+    const b = document.getElementById("importProgressBar"); if(b && pct!=null) b.style.width = pct+"%";
+  };
+  try{
+    let text = "";
+    const lname = (file.name||"").toLowerCase();
+    if(file.type.startsWith("image/")){
+      setStatus("Reading image...", 5);
+      text = await ocrImage(file, p=> setStatus(`Reading image... ${p}%`, p));
+    } else if(file.type==="application/pdf" || lname.endsWith(".pdf")){
+      setStatus("Reading PDF...", 5);
+      const buf = await file.arrayBuffer();
+      text = await extractPdfText(buf, p=> setStatus(`Reading PDF... ${p}%`, p));
+    } else if(lname.endsWith(".docx")){
+      setStatus("Reading document...", 30);
+      const buf = await file.arrayBuffer();
+      text = await extractDocxText(buf);
+    } else {
+      throw new Error("Unsupported file type");
+    }
+    setStatus("Understanding your split...", 100);
+    const sessions = parseWorkoutText(text);
+    progressOverlay.remove();
+    if(!sessions.length) showImportFailure(text);
+    else showImportReview(sessions);
+  }catch(err){
+    progressOverlay.remove();
+    toast(err.message && err.message.includes("internet") ? err.message : "Couldn't read that file");
+  }
+}
+function showImportFailure(rawText){
+  const overlay = document.createElement("div");
+  overlay.className = "overlay";
+  overlay.innerHTML = `
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="empty"><div class="glyph">🤔</div>Couldn't confidently detect exercises.<div class="hint">Try a clearer, well-lit photo — or add exercises manually from the Log tab.</div></div>
+      ${rawText && rawText.trim() ? `<label>Raw text detected (for reference)</label><textarea rows="6" readonly>${rawText.trim().slice(0,2000)}</textarea>` : ""}
+      <button class="btn primary block" id="closeFailBtn" style="margin-top:14px;">Got it</button>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e=>{ if(e.target===overlay) overlay.remove(); };
+  document.getElementById("closeFailBtn").onclick = ()=> overlay.remove();
+}
+function showImportReview(sessions){
+  const work = sessions.map(s=>({name:s.name, exercises: s.exercises.map(e=>({...e, include:true}))}));
+  const overlay = document.createElement("div");
+  overlay.className = "overlay";
+  overlay.innerHTML = `<div class="sheet" id="reviewSheet"></div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e=>{ if(e.target===overlay) overlay.remove(); };
+
+  function draw(){
+    const sheet = document.getElementById("reviewSheet");
+    sheet.innerHTML = `
+      <div class="sheet-handle"></div>
+      <h2 style="margin-bottom:4px;">Review Import</h2>
+      <div style="font-size:12px; color:var(--ink-faint); margin-bottom:14px;">Found ${work.length} day(s). Fix anything that looks off, uncheck what you don't want, then save.</div>
+      ${work.map((day,di)=>`
+        <div class="exercise-block">
+          <div class="ex-head">
+            <input type="text" value="${day.name}" data-day-name="${di}" style="font-weight:800; border:none; background:transparent; padding:0; font-size:15px; flex:1;">
+            <button class="icon-btn" data-del-day="${di}">✕</button>
+          </div>
+          ${day.exercises.map((ex,ei)=>`
+            <div class="set-row" style="grid-template-columns:20px 1fr 44px 44px 50px; margin-bottom:6px;">
+              <input type="checkbox" ${ex.include?"checked":""} data-ex-inc="${di}:${ei}">
+              <input type="text" value="${ex.name}" data-ex-name="${di}:${ei}" style="font-size:12px; padding:8px 6px;">
+              <input type="number" value="${ex.sets}" data-ex-sets="${di}:${ei}" placeholder="Sets" style="padding:8px 4px; font-size:12px;">
+              <input type="number" value="${ex.reps}" data-ex-reps="${di}:${ei}" placeholder="Reps" style="padding:8px 4px; font-size:12px;">
+              <input type="number" value="${ex.weight||""}" data-ex-weight="${di}:${ei}" placeholder="kg" style="padding:8px 4px; font-size:12px;">
+            </div>
+          `).join("")}
+        </div>
+      `).join("")}
+      <button class="btn primary block" id="saveImportBtn" style="margin-top:6px;">Save Split${work.length>1?"s":""}</button>
+      <button class="btn ghost block" id="cancelReviewBtn" style="margin-top:8px;">Cancel</button>
+    `;
+    sheet.querySelectorAll("[data-day-name]").forEach(inp=> inp.oninput = e=> work[e.target.dataset.dayName].name = e.target.value);
+    sheet.querySelectorAll("[data-del-day]").forEach(btn=> btn.onclick = ()=>{ work.splice(btn.dataset.delDay,1); draw(); });
+    sheet.querySelectorAll("[data-ex-inc]").forEach(inp=> inp.onchange = e=>{ const [di,ei]=e.target.dataset.exInc.split(":"); work[di].exercises[ei].include = e.target.checked; });
+    sheet.querySelectorAll("[data-ex-name]").forEach(inp=> inp.oninput = e=>{ const [di,ei]=e.target.dataset.exName.split(":"); work[di].exercises[ei].name = e.target.value; });
+    sheet.querySelectorAll("[data-ex-sets]").forEach(inp=> inp.oninput = e=>{ const [di,ei]=e.target.dataset.exSets.split(":"); work[di].exercises[ei].sets = parseInt(e.target.value)||1; });
+    sheet.querySelectorAll("[data-ex-reps]").forEach(inp=> inp.oninput = e=>{ const [di,ei]=e.target.dataset.exReps.split(":"); work[di].exercises[ei].reps = parseInt(e.target.value)||1; });
+    sheet.querySelectorAll("[data-ex-weight]").forEach(inp=> inp.oninput = e=>{ const [di,ei]=e.target.dataset.exWeight.split(":"); work[di].exercises[ei].weight = parseFloat(e.target.value)||0; });
+    document.getElementById("cancelReviewBtn").onclick = ()=> overlay.remove();
+    document.getElementById("saveImportBtn").onclick = ()=>{
+      let savedCount = 0;
+      work.forEach(day=>{
+        const included = day.exercises.filter(e=> e.include && e.name.trim());
+        if(!included.length) return;
+        DB.splitTemplates.push({
+          id: uid(),
+          name: day.name || "Imported Workout",
+          exercises: included.map(e=> ({
+            exerciseId: resolveOrCreateExercise(e.name),
+            sets: Array.from({length: Math.max(1,e.sets)}, ()=> ({weight: e.weight||0, reps: e.reps||8}))
+          }))
+        });
+        savedCount++;
+      });
+      saveDB();
+      overlay.remove();
+      toast(savedCount? `Saved ${savedCount} split${savedCount>1?"s":""}` : "Nothing to save");
+      render();
+    };
+  }
+  draw();
+}
+
 /* ============ ROUTER ============ */
 let currentTab = "home";
 const viewEl = document.getElementById("view");
@@ -376,11 +869,12 @@ document.getElementById("tabbar").addEventListener("click", e=>{
 
 function render(){
   document.getElementById("topbarSub").textContent = {
-    home:"your training, tracked", log:"log a session", history:"past sessions",
-    progress:"trends over time", settings:"exercises & data"
+    home:"your training, tracked", log:"log a session", diet:"today's food",
+    history:"past sessions", progress:"trends over time", settings:"exercises & data"
   }[currentTab];
   if(currentTab==="home") renderHome();
   else if(currentTab==="log") renderLog();
+  else if(currentTab==="diet") renderDiet();
   else if(currentTab==="history") renderHistory();
   else if(currentTab==="progress") renderProgress();
   else if(currentTab==="settings") renderSettings();
@@ -427,6 +921,11 @@ function renderHome(){
       <div class="stat"><div class="num">${weekVolume>=1000? (weekVolume/1000).toFixed(1)+"k" : weekVolume}</div><div class="lbl">Volume</div></div>
     </div>
     ${lastPR? `<div class="pr-banner"><div class="glyph">🏆</div><div><b>New PR</b> — ${exName(lastPR.ex)} @ ${lastPR.weight}<span class="mono"></span> on ${fmtDate(lastPR.date)}</div></div>` : ""}
+    ${DB.splitTemplates.length? `
+    <div class="section-title" style="margin-top:0;">Your splits</div>
+    <div class="chip-row">
+      ${DB.splitTemplates.map(t=>`<div class="chip" data-start-split-home="${t.id}">▶ ${t.name}</div>`).join("")}
+    </div>` : ""}
     ${suggestion? `
     <div class="card" style="border-color:var(--steel-dim);">
       <div class="row" style="margin-bottom:2px;">
@@ -467,6 +966,9 @@ function renderHome(){
     }));
     setTab("log");
   };
+  viewEl.querySelectorAll("[data-start-split-home]").forEach(chip=>{
+    chip.onclick = ()=>{ startFromSplitTemplate(chip.dataset.startSplitHome); setTab("log"); };
+  });
   viewEl.querySelectorAll("[data-open]").forEach(el=> el.onclick = ()=> openWorkoutDetail(el.dataset.open));
 }
 
@@ -478,6 +980,11 @@ function newDraft(){
 function renderLog(){
   if(!draft) draft = newDraft();
   viewEl.innerHTML = `
+    ${DB.splitTemplates.length? `
+    <div class="section-title" style="margin-top:0;">Your splits</div>
+    <div class="chip-row">
+      ${DB.splitTemplates.map(t=>`<div class="chip" data-start-split="${t.id}">▶ ${t.name}</div>`).join("")}
+    </div>` : ""}
     <div class="card">
       <div class="field-row">
         <div class="field"><label>Date</label><input type="date" id="wDate" value="${draft.date}"></div>
@@ -485,15 +992,35 @@ function renderLog(){
       </div>
     </div>
     <div id="exList"></div>
-    <button class="btn ghost block" id="addExBtn" style="margin-bottom:14px;">＋ Add Exercise</button>
+    <button class="btn ghost block" id="addExBtn" style="margin-bottom:10px;">＋ Add Exercise</button>
+    <button class="btn ghost block" id="importSplitBtn" style="margin-bottom:14px;">📷 Import Split (photo / PDF / doc)</button>
     ${draft.exercises.length? `<button class="btn primary block" id="saveWorkoutBtn">Save Workout</button>` : ""}
   `;
   document.getElementById("wDate").oninput = e=> draft.date = e.target.value;
   document.getElementById("wName").oninput = e=> draft.name = e.target.value;
   document.getElementById("addExBtn").onclick = openExercisePicker;
+  document.getElementById("importSplitBtn").onclick = openImportSplit;
+  viewEl.querySelectorAll("[data-start-split]").forEach(chip=>{
+    chip.onclick = ()=> startFromSplitTemplate(chip.dataset.startSplit);
+  });
   const saveBtn = document.getElementById("saveWorkoutBtn");
   if(saveBtn) saveBtn.onclick = saveDraftWorkout;
   renderExList();
+}
+function startFromSplitTemplate(templateId){
+  const t = DB.splitTemplates.find(x=>x.id===templateId);
+  if(!t) return;
+  draft = newDraft();
+  draft.name = t.name;
+  draft.exercises = t.exercises.map(te=>{
+    const last = lastPerformance(te.exerciseId);
+    return {
+      exerciseId: te.exerciseId,
+      sets: te.sets.map(s=> ({weight: last? last.weight : (s.weight||0), reps: s.reps||8}))
+    };
+  });
+  if(currentTab==="log") renderLog();
+  toast(`Loaded ${t.name}`);
 }
 function renderExList(){
   const el = document.getElementById("exList");
@@ -602,6 +1129,148 @@ function saveDraftWorkout(){
   setTab("home");
 }
 
+/* ============ DIET / CALORIE TRACKER ============ */
+let dietDate = todayISO();
+const MEALS = [
+  {id:"breakfast", label:"Breakfast", ic:"🌅"},
+  {id:"lunch", label:"Lunch", ic:"☀️"},
+  {id:"dinner", label:"Dinner", ic:"🌙"},
+  {id:"snacks", label:"Snacks", ic:"🍎"},
+];
+function renderDiet(){
+  const totals = dayTotals(dietDate);
+  const goal = DB.calorieGoal || 2000;
+  const pct = Math.min(100, Math.round((totals.kcal/goal)*100));
+  const isToday = dietDate === todayISO();
+  const dLabel = isToday ? "Today" : new Date(dietDate).toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"});
+
+  viewEl.innerHTML = `
+    <div class="date-nav">
+      <button id="prevDay">‹</button>
+      <div class="dlabel">${dLabel}</div>
+      <button id="nextDay" ${isToday?'style="opacity:.3" disabled':''}>›</button>
+    </div>
+    <div class="card" style="text-align:center;">
+      <div style="font-size:34px; font-weight:800;">${Math.round(totals.kcal)}<span style="font-size:14px; color:var(--ink-faint);"> / ${goal} kcal</span></div>
+      <div class="macro-bar" style="margin-top:10px;"><div style="width:${pct}%; background:${pct>100?'var(--danger)':'var(--ember)'};"></div></div>
+      <div class="stat-grid" style="margin-top:16px; margin-bottom:0;">
+        <div class="stat"><div class="num" style="font-size:18px;">${Math.round(totals.p)}g</div><div class="lbl">Protein</div></div>
+        <div class="stat"><div class="num" style="font-size:18px;">${Math.round(totals.c)}g</div><div class="lbl">Carbs</div></div>
+        <div class="stat"><div class="num" style="font-size:18px;">${Math.round(totals.f)}g</div><div class="lbl">Fat</div></div>
+      </div>
+    </div>
+    ${MEALS.map(m=>{
+      const logs = logsForDate(dietDate).filter(l=>l.meal===m.id);
+      const mkcal = Math.round(logs.reduce((s,l)=>s+l.kcal,0));
+      return `
+      <div class="meal-card">
+        <div class="meal-head">
+          <div class="mname">${m.ic} ${m.label}</div>
+          <div class="mkcal">${mkcal? mkcal+" kcal" : ""}</div>
+        </div>
+        ${logs.map(l=>`
+          <div class="food-row">
+            <div><div class="fname">${l.name}</div><div class="fmeta">${l.servings}× · ${Math.round(l.kcal)} kcal</div></div>
+            <button class="icon-btn" data-del-log="${l.id}">✕</button>
+          </div>
+        `).join("") || `<div style="font-size:12px; color:var(--ink-faint); padding:4px 0;">Nothing logged</div>`}
+        <button class="btn ghost sm block" style="margin-top:10px;" data-add-meal="${m.id}">＋ Add food</button>
+      </div>`;
+    }).join("")}
+  `;
+  document.getElementById("prevDay").onclick = ()=>{
+    const d = new Date(dietDate); d.setDate(d.getDate()-1); dietDate = d.toISOString().slice(0,10); renderDiet();
+  };
+  const nextBtn = document.getElementById("nextDay");
+  if(!isToday) nextBtn.onclick = ()=>{
+    const d = new Date(dietDate); d.setDate(d.getDate()+1); dietDate = d.toISOString().slice(0,10); renderDiet();
+  };
+  viewEl.querySelectorAll("[data-add-meal]").forEach(btn=>{
+    btn.onclick = ()=> openFoodPicker(btn.dataset.addMeal);
+  });
+  viewEl.querySelectorAll("[data-del-log]").forEach(btn=>{
+    btn.onclick = ()=>{
+      DB.foodLogs = DB.foodLogs.filter(l=>l.id!==btn.dataset.delLog);
+      saveDB(); renderDiet();
+    };
+  });
+}
+function openFoodPicker(mealId){
+  const cats = [...new Set(DB.foods.map(f=>f.cat))];
+  const overlay = document.createElement("div");
+  overlay.className = "overlay";
+  overlay.innerHTML = `
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <label>Search foods</label>
+      <input type="text" id="foodSearch" placeholder="Try 'dal', 'chicken', 'rice'...">
+      <div class="chip-row" id="catChips" style="margin-top:10px;">
+        <div class="chip active" data-cat="">All</div>
+        ${cats.map(c=>`<div class="chip" data-cat="${c}">${c}</div>`).join("")}
+      </div>
+      <div class="picker-list" id="foodList"></div>
+      <button class="btn ghost block" id="newFoodBtn" style="margin-top:10px;">＋ Add Custom Food</button>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e=>{ if(e.target===overlay) overlay.remove(); };
+
+  let activeCat = "";
+  function draw(filter){
+    const list = DB.foods.filter(f=>
+      f.name.toLowerCase().includes((filter||"").toLowerCase()) &&
+      (!activeCat || f.cat===activeCat)
+    );
+    document.getElementById("foodList").innerHTML = list.slice(0,60).map(f=>`
+      <div class="picker-item" data-pick="${f.id}">
+        <span>${f.name}</span>
+        <span class="cat">${f.kcal} kcal · ${f.serving}</span>
+      </div>
+    `).join("") || `<div class="empty" style="padding:20px;">No matches</div>`;
+    document.querySelectorAll("[data-pick]").forEach(item=>{
+      item.onclick = ()=> openServingPrompt(item.dataset.pick, mealId, overlay);
+    });
+  }
+  draw("");
+  document.getElementById("foodSearch").oninput = e=> draw(e.target.value);
+  document.getElementById("catChips").addEventListener("click", e=>{
+    const chip = e.target.closest("[data-cat]"); if(!chip) return;
+    activeCat = chip.dataset.cat;
+    document.querySelectorAll("#catChips .chip").forEach(c=>c.classList.toggle("active", c===chip));
+    draw(document.getElementById("foodSearch").value);
+  });
+  document.getElementById("newFoodBtn").onclick = ()=>{
+    const name = prompt("Food name:"); if(!name) return;
+    const kcal = parseFloat(prompt("Calories per serving:","0"))||0;
+    const p = parseFloat(prompt("Protein (g):","0"))||0;
+    const c = parseFloat(prompt("Carbs (g):","0"))||0;
+    const f = parseFloat(prompt("Fat (g):","0"))||0;
+    const serving = prompt("Serving description (e.g. '1 bowl (200g)'):","1 serving")||"1 serving";
+    const id = name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+uid().slice(0,4);
+    DB.foods.push({id,name,cat:"Custom",kcal,p,c,f,serving});
+    saveDB();
+    overlay.remove();
+    logFood(id, mealId, 1);
+  };
+}
+function openServingPrompt(foodId, mealId, overlay){
+  const food = foodById(foodId);
+  const servings = parseFloat(prompt(`How many servings of ${food.name}? (1 serving = ${food.serving}, ${food.kcal} kcal)`, "1"));
+  overlay.remove();
+  if(!servings || servings<=0) return;
+  logFood(foodId, mealId, servings);
+}
+function logFood(foodId, mealId, servings){
+  const food = foodById(foodId);
+  DB.foodLogs.push({
+    id: uid(), date: dietDate, meal: mealId, foodId,
+    name: food.name, servings,
+    kcal: food.kcal*servings, p: food.p*servings, c: food.c*servings, f: food.f*servings
+  });
+  saveDB();
+  toast(`Added ${food.name}`);
+  renderDiet();
+}
+
 /* ============ HISTORY ============ */
 function renderHistory(){
   const list = DB.workouts.slice().sort((a,b)=> new Date(b.date)-new Date(a.date));
@@ -677,12 +1346,22 @@ function renderProgress(){
     <div id="progressBody"></div>
     <div class="section-title">Weekly volume (all exercises)</div>
     <div class="card"><canvas id="volChart" height="140"></canvas></div>
+    ${DB.foodLogs.length? `
+    <div class="section-title">Calories (last 14 days)</div>
+    <div class="card">
+      <canvas id="calChart" height="140"></canvas>
+      <div class="legend"><span><span class="dot" style="background:var(--gold)"></span>Daily calories · goal ${DB.calorieGoal||2000} kcal</span></div>
+    </div>` : ""}
   `;
   document.querySelectorAll("[data-chip]").forEach(chip=>{
     chip.onclick = ()=>{ progressExId = chip.dataset.chip; renderProgress(); };
   });
   drawExerciseProgress(progressExId);
   drawWeeklyVolume();
+  if(DB.foodLogs.length){
+    const hist = calorieHistory(14);
+    drawBarChart("calChart", hist.map(h=>fmtDate(h.date)), hist.map(h=>h.kcal), "#e8b23d");
+  }
 }
 function drawExerciseProgress(exId){
   const data = allSetsFor(exId);
@@ -808,6 +1487,27 @@ function drawBarChart(id, labels, values, color){
 /* ============ SETTINGS ============ */
 function renderSettings(){
   viewEl.innerHTML = `
+    <div class="section-title">Nutrition goal</div>
+    <div class="card">
+      <div class="field"><label>Daily calorie target</label><input type="number" id="calGoalInput" value="${DB.calorieGoal||2000}"></div>
+      <button class="btn primary block" id="calGoalSave">Save Goal</button>
+    </div>
+    ${DB.splitTemplates.length? `
+    <div class="section-title">Your splits</div>
+    <div class="card">
+      ${DB.splitTemplates.map(t=>`
+        <div class="row" style="padding:8px 0; border-bottom:1px solid var(--line);">
+          <div><b>${t.name}</b> <span class="meta" style="color:var(--ink-faint); font-size:12px;">${t.exercises.length} exercises</span></div>
+          <button class="icon-btn" data-del-split="${t.id}">✕</button>
+        </div>
+      `).join("")}
+      <button class="btn ghost block" id="importSplitSettingsBtn" style="margin-top:10px;">📷 Import Another Split</button>
+    </div>` : `
+    <div class="section-title">Your splits</div>
+    <div class="card">
+      <div style="font-size:12px; color:var(--ink-faint); margin-bottom:10px;">No saved splits yet. Import your plan from a photo, PDF, or Word doc and it'll show up here.</div>
+      <button class="btn ghost block" id="importSplitSettingsBtn">📷 Import Split</button>
+    </div>`}
     <div class="section-title">Exercise library</div>
     <div class="card">
       ${DB.exercises.map(e=>`
@@ -838,6 +1538,22 @@ function renderSettings(){
       <div style="font-size:12px; color:var(--ink-faint);">IRONLOG stores everything on this device only — nothing is sent anywhere. Use export to back up or move to a new phone.</div>
     </div>
   `;
+  document.getElementById("calGoalSave").onclick = ()=>{
+    const g = parseInt(document.getElementById("calGoalInput").value);
+    if(!g || g<=0){ toast("Enter a valid number"); return; }
+    DB.calorieGoal = g;
+    saveDB(); toast("Goal saved");
+  };
+  const importSplitSettingsBtn = document.getElementById("importSplitSettingsBtn");
+  if(importSplitSettingsBtn) importSplitSettingsBtn.onclick = openImportSplit;
+  document.querySelectorAll("[data-del-split]").forEach(btn=>{
+    btn.onclick = ()=>{
+      if(confirm("Delete this saved split?")){
+        DB.splitTemplates = DB.splitTemplates.filter(t=>t.id!==btn.dataset.delSplit);
+        saveDB(); renderSettings();
+      }
+    };
+  });
   document.querySelectorAll("[data-del-ex]").forEach(btn=>{
     btn.onclick = ()=>{
       if(confirm("Remove this exercise? Past logged sets stay in history.")){
@@ -878,15 +1594,15 @@ function renderSettings(){
       try{
         const parsed = JSON.parse(reader.result);
         if(parsed.exercises && parsed.workouts){
-          DB = parsed; saveDB(); toast("Imported"); render();
+          DB = normalizeDB(parsed); saveDB(); toast("Imported"); render();
         } else { toast("Invalid backup file"); }
       }catch(err){ toast("Could not read file"); }
     };
     reader.readAsText(file);
   };
   document.getElementById("wipeBtn").onclick = ()=>{
-    if(confirm("This deletes all workouts, exercises, and body weight logs on this device. Continue?")){
-      DB = {exercises: DEFAULT_EXERCISES.slice(), workouts:[], bodyweight:[]};
+    if(confirm("This deletes all workouts, exercises, food logs, and body weight logs on this device. Continue?")){
+      DB = {exercises: DEFAULT_EXERCISES.slice(), workouts:[], bodyweight:[], foods: DEFAULT_FOODS.slice(), foodLogs:[], calorieGoal:2000, splitTemplates:[]};
       saveDB(); toast("All data erased"); render();
     }
   };
